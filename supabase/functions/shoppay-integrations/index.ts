@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Acesso reservado ao administrador." }, 403);
   }
 
-  let body: { action?: string; token?: string; checkout_id?: string };
+  let body: { action?: string; token?: string; checkout_id?: string; sale_id?: string };
   try {
     body = await req.json();
   } catch {
@@ -97,6 +97,134 @@ Deno.serve(async (req: Request) => {
 
     if (error) return json({ error: "Não foi possível guardar a credencial no servidor." }, 500);
     return json({ success: true, connected: true });
+  }
+
+
+  if (body.action === "confirm_sale" || body.action === "retry_utmify") {
+    const saleId = typeof body.sale_id === "string" ? body.sale_id.trim() : "";
+    if (!/^[0-9a-f-]{36}$/i.test(saleId)) return json({ error: "Venda inválida." }, 400);
+
+    if (body.action === "confirm_sale") {
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+      if (!anonKey) return json({ error: "Configuração pública do servidor incompleta." }, 500);
+      const userClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: `Bearer ${accessToken}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error: confirmError } = await userClient.rpc("admin_confirm_sale", { p_sale_id: saleId });
+      if (confirmError) return json({ error: confirmError.message || "Não foi possível confirmar a venda." }, 400);
+    }
+
+    const { data: sale, error: saleError } = await admin
+      .from("sales")
+      .select("id, customer_name, customer_phone, amount_kz, payment_method, status, utm_data, created_at, checkout_id, usd_to_kz_snapshot, amount_usd_cents, utmify_status, checkouts(name)")
+      .eq("id", saleId)
+      .maybeSingle();
+
+    if (saleError || !sale) return json({ error: "Não foi possível localizar a venda." }, 404);
+    if (sale.status !== "paid") return json({ error: "A venda precisa estar confirmada como paga antes do envio." }, 409);
+    if (sale.utmify_status === "sent") return json({ success: true, already_sent: true, message: "Esta venda já foi enviada à UTMify." });
+
+    const { data: tokenRow, error: tokenError } = await admin
+      .from("integration_secrets")
+      .select("secret_value")
+      .eq("secret_key", "utmify_api_token")
+      .maybeSingle();
+    if (tokenError) return json({ error: "Não foi possível consultar a credencial UTMify." }, 500);
+    if (!tokenRow?.secret_value) return json({ error: "Configura primeiro a credencial da UTMify na SHOPPAY." }, 400);
+
+    let rate = Number(sale.usd_to_kz_snapshot);
+    let amountUsdCents = Number(sale.amount_usd_cents);
+    if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(amountUsdCents) || amountUsdCents <= 0) {
+      const { data: settings } = await admin.from("utmify_settings").select("usd_to_kz").eq("id", true).maybeSingle();
+      rate = Number(settings?.usd_to_kz || 1200);
+      amountUsdCents = Math.round((Number(sale.amount_kz) / rate) * 100);
+      await admin.from("sales").update({
+        usd_to_kz_snapshot: rate,
+        amount_usd_cents: amountUsdCents
+      }).eq("id", saleId);
+    }
+
+    const createdAt = new Date(sale.created_at).toISOString().replace("T", " ").slice(0, 19);
+    const approvedDate = new Date().toISOString().replace("T", " ").slice(0, 19);
+    const tracking = sale.utm_data && typeof sale.utm_data === "object" ? sale.utm_data : {};
+    const trackingParameters = {
+      src: tracking.src ?? null,
+      sck: tracking.sck ?? null,
+      utm_source: tracking.utm_source ?? null,
+      utm_campaign: tracking.utm_campaign ?? null,
+      utm_medium: tracking.utm_medium ?? null,
+      utm_content: tracking.utm_content ?? null,
+      utm_term: tracking.utm_term ?? null,
+    };
+    const productName = Array.isArray(sale.checkouts) ? sale.checkouts[0]?.name : sale.checkouts?.name;
+    const payload = {
+      orderId: sale.id,
+      platform: "ShopPay",
+      paymentMethod: "pix",
+      status: "paid",
+      createdAt,
+      approvedDate,
+      refundedAt: null,
+      customer: {
+        name: sale.customer_name,
+        email: `cliente-${sale.id}@example.com`,
+        phone: sale.customer_phone || null,
+        document: null,
+        country: "AO",
+      },
+      products: [{
+        id: sale.checkout_id || sale.id,
+        name: productName || "Produto SHOPPAY",
+        planId: null,
+        planName: null,
+        quantity: 1,
+        priceInCents: amountUsdCents,
+      }],
+      trackingParameters,
+      commission: {
+        totalPriceInCents: amountUsdCents,
+        gatewayFeeInCents: 0,
+        userCommissionInCents: amountUsdCents,
+        currency: "USD",
+      },
+      isTest: false,
+    };
+
+    await admin.from("sales").update({ utmify_status: "sending", utmify_last_error: null }).eq("id", saleId);
+    try {
+      const response = await fetch("https://api.utmify.com.br/api-credentials/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-token": tokenRow.secret_value,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(20000),
+      });
+      const responseText = await response.text();
+      if (!response.ok) {
+        const detail = responseText.slice(0, 1200) || `HTTP ${response.status}`;
+        await admin.from("sales").update({
+          utmify_status: "failed",
+          utmify_last_error: detail,
+        }).eq("id", saleId);
+        return json({ error: "A venda foi confirmada, mas a UTMify recusou o envio.", detail }, 502);
+      }
+      await admin.from("sales").update({
+        utmify_status: "sent",
+        utmify_sent_at: new Date().toISOString(),
+        utmify_last_error: null,
+      }).eq("id", saleId);
+      return json({ success: true, sent: true, amount_usd_cents: amountUsdCents });
+    } catch (sendError) {
+      const detail = sendError instanceof Error ? sendError.message : "Falha de comunicação com a UTMify.";
+      await admin.from("sales").update({
+        utmify_status: "failed",
+        utmify_last_error: detail.slice(0, 1200),
+      }).eq("id", saleId);
+      return json({ error: "A venda foi confirmada, mas não foi possível contactar a UTMify.", detail }, 502);
+    }
   }
 
   return json({ error: "Acção não reconhecida." }, 400);
