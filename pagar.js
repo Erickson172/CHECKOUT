@@ -26,9 +26,15 @@ else{
  <button type="submit">Continuar para pagamento</button><p class="public-message" id="form-message" role="status"></p></form>`;
  document.getElementById("order-form").addEventListener("submit",async e=>{
  e.preventDefault();const btn=e.currentTarget.querySelector("button");const msg=document.getElementById("form-message");btn.disabled=true;msg.textContent="A registar o teu pedido…";
- const {data,error}=await supabase.rpc("create_public_sale",{p_slug:slug,p_customer_name:document.getElementById("customer-name").value.trim(),p_customer_phone:document.getElementById("customer-phone").value.trim(),p_payment_method:document.getElementById("payment-method").value,p_utm_data:attribution(),p_fbp:cookie("_fbp"),p_fbc:cookie("_fbc")});
+ const paymentMethod=document.getElementById("payment-method").value;
+ const {data,error}=await supabase.rpc("create_public_sale",{p_slug:slug,p_customer_name:document.getElementById("customer-name").value.trim(),p_customer_phone:document.getElementById("customer-phone").value.trim(),p_payment_method:paymentMethod,p_utm_data:attribution(),p_fbp:cookie("_fbp"),p_fbc:cookie("_fbc")});
  if(error){msg.className="public-message error";msg.textContent=error.message||"Não foi possível registar o pedido.";btn.disabled=false;return;}
- root.innerHTML='<p class="eyebrow">PEDIDO REGISTADO</p><h1>Pedido enviado com sucesso</h1><p class="public-description">O teu pedido foi registado e encontra-se pendente de confirmação. Segue as instruções de pagamento fornecidas pelo vendedor. O estado só será actualizado após a verificação do recebimento.</p><p class="public-message">Código do pedido: '+esc(data)+'</p>';
+ const paymentDetails={
+ "PayPay":{entity:"10116",reference:"963591776"},
+ "Unitel Money":{entity:"00930",reference:"941492716"}
+ }[paymentMethod];
+ const instructions=paymentDetails?'<section class="payment-instructions"><h2>Dados para pagamento — '+esc(paymentMethod)+'</h2><p><strong>Entidade:</strong> '+esc(paymentDetails.entity)+'</p><p><strong>Referência:</strong> '+esc(paymentDetails.reference)+'</p><p><strong>Valor:</strong> '+money(checkout.amount_kz)+'</p></section>':'';
+ root.innerHTML='<p class="eyebrow">PEDIDO REGISTADO</p><h1>Pedido enviado com sucesso</h1><p class="public-description">Utiliza os dados abaixo para efectuar o pagamento. O teu pedido ficará pendente até à confirmação do recebimento.</p>'+instructions+'<p class="public-message">Código do pedido: '+esc(data)+'</p><p class="public-description">Guarda os dados e confirma que o valor enviado corresponde ao valor do produto.</p>';
  });
  }
 }
