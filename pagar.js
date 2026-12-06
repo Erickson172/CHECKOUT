@@ -49,7 +49,7 @@ async function loadCheckout(){
     const rows=paymentDetails?[
       ["Entidade",paymentDetails.entity],
       ["Referência",paymentDetails.reference],
-      ["Valor",money(checkout.amount_kz)]
+      ["Valor",money(checkout.amount_kz).replace(/\s*Kz$/, " 00")]
     ]:[];
     root.innerHTML=`
       <section class="success-content">
