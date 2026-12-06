@@ -1,4 +1,4 @@
-// Preenche com o Project URL e a chave publishable/anon do teu projecto Supabase.
-// Nunca coloques a service_role key neste ficheiro.
-export const SUPABASE_URL = "COLOCA_AQUI_O_PROJECT_URL";
-export const SUPABASE_ANON_KEY = "COLOCA_AQUI_A_CHAVE_ANON_OU_PUBLISHABLE";
+// Configuração pública do projecto Supabase.
+// A chave publishable é destinada ao uso no cliente; nunca coloques aqui a service_role key.
+export const SUPABASE_URL = "https://tmnsrzykdvhhnobsgtat.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_HbNpywSC1wdfFUP8FvExoA_xq9ZhNVx";
