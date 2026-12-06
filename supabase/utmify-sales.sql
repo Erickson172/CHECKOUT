@@ -5,7 +5,7 @@ alter table public.sales
   add column if not exists usd_to_kz_snapshot numeric(14,4),
   add column if not exists amount_usd_cents bigint,
   add column if not exists utmify_status text not null default 'not_sent'
-    check (utmify_status in ('not_sent','sent','failed')),
+    check (utmify_status in ('not_sent','sending','sent','failed')),
   add column if not exists utmify_sent_at timestamptz,
   add column if not exists utmify_last_error text;
 
