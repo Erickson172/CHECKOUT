@@ -54,15 +54,13 @@ async function loadCheckout(){
     root.innerHTML=`
       <section class="success-content">
         <h1>A sua referência foi gerada com sucesso!</h1>
-        <p class="public-description">Abaixo uma nota explicativa de como efectuar o pagamento pelo Aplicativo do Multicaixa Express, Aplicativo do seu Banco ou ATM.</p>
+        <p class="public-description">Pode efectuar o pagamento por qualquer uma destas três modalidades: Multicaixa Express, aplicação do seu banco ou ATM. Para pagar, escolha a opção “Pagamento por Referência”, introduza a entidade e a referência indicadas abaixo, confirme se o valor está correcto e conclua a operação.</p>
         <div class="payment-instructions">
           <h2>Dados para pagamento</h2>
           ${rows.map(([label,value])=>'<div class="payment-data-row"><strong>'+esc(label)+'</strong><span class="payment-data-value">'+esc(value)+'</span><button type="button" class="copy-payment" data-copy="'+esc(value)+'" aria-label="Copiar '+esc(label)+'">Copiar</button></div>').join("")}
         </div>
-        <p class="order-code"><strong>Código do pedido:</strong> <span>${esc(data)}</span><button type="button" class="copy-payment" data-copy="${esc(data)}">Copiar</button></p>
-        <p class="public-description">Guarda os dados e confirma que o valor enviado corresponde ao valor do produto.</p>
         <div class="proof-upload-section">
-          <h2>Após efectuar o pagamento, envie aqui abaixo o comprovativo para activar a sua conta e poder validar mais Kwiks de graça sem precisar pagar completamente nada!</h2>
+          <h2>Após efectuar o pagamento, envie aqui abaixo o comprovativo para activar a sua conta e poder validar mais Kwiks de graça sem precisar pagar mais nada!</h2>
           <p class="proof-label">ENVIE AQUI 👇</p>
           <form id="proof-form" class="proof-form">
             <label class="proof-picker" for="proof-file"><span>Carregar fotografia ou documento</span><small>JPG, PNG, WEBP ou PDF · Máximo 10 MB</small></label>
