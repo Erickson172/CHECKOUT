@@ -30,7 +30,8 @@ function showDashboard(user) {
   loginView.classList.add("hidden");
   dashboardView.classList.remove("hidden");
   $("admin-email").textContent = user.email || "Administrador";
-  loadSales();\n  loadCheckouts();
+  loadSales();
+  loadCheckouts();
 }
 async function loadSales() {
   $("sales-body").innerHTML = '<tr><td colspan="7" class="empty">A carregar vendas…</td></tr>';
