@@ -21,7 +21,7 @@ else{
  <div class="product-head">
  ${checkout.image_url?'<img class="public-image" src="'+esc(checkout.image_url)+'" alt="'+esc(checkout.name)+'">':''}
  <div class="product-copy"><h1>${esc(checkout.name)}</h1>
- ${checkout.description?'<p class="public-description">${esc(checkout.description)}</p>':''}
+ ${checkout.description?'<p class="public-description">'+esc(checkout.description)+'</p>':''}
  <div class="public-price">${money(checkout.amount_kz)}</div></div>
  </div>
  <form class="public-form" id="order-form">
@@ -30,7 +30,7 @@ else{
  <label for="payment-method">Método de pagamento</label>
  <div class="payment-select-wrap"><select id="payment-method" required><option value="${esc(configuredMethod)}">Pagamento por referência</option></select></div>
  <button type="submit"><span>Confirmar e pagar</span><span>${money(checkout.amount_kz)}</span></button><p class="public-message" id="form-message" role="status"></p></form>`;
- document.getElementById("order-form") document.getElementById("order-form").addEventListener("submit",async e=>{
+ document.getElementById("order-form").addEventListener("submit",async e=>{
  e.preventDefault();const btn=e.currentTarget.querySelector("button");const msg=document.getElementById("form-message");btn.disabled=true;msg.textContent="A registar o teu pedido…";
  const paymentMethod=configuredMethod;
  const {data,error}=await supabase.rpc("create_public_sale",{p_slug:slug,p_customer_name:document.getElementById("customer-name").value.trim(),p_customer_phone:document.getElementById("customer-phone").value.trim(),p_payment_method:paymentMethod,p_utm_data:attribution(),p_fbp:cookie("_fbp"),p_fbc:cookie("_fbc")});
