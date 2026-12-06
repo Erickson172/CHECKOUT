@@ -145,7 +145,7 @@ async function loadUtmifyConnection() {
     return;
   }
   const connected = data.connected === true;
-  status.textContent = connected ? "Ligada" : "Não ligada";
+  status.textContent = connected ? "Configurada" : "Não configurada";
   status.className = "connection-status " + (connected ? "connected" : "disconnected");
 }
 $("utmify-token-form").addEventListener("submit", async event => {
@@ -165,7 +165,7 @@ $("utmify-token-form").addEventListener("submit", async event => {
     message.textContent = data?.error || "Não foi possível guardar. A configuração segura do servidor ainda precisa de ser concluída.";
   } else {
     message.textContent = "Credencial guardada com segurança.";
-    toast("UTMify ligada à SHOPPAY.");
+    toast("Credencial UTMify guardada.");
     await loadUtmifyConnection();
   }
   button.disabled = false;
