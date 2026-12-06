@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Checkout — Gestão de pagamentos</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="app">
+    <section class="login-wrap" id="login-view">
+      <div class="login-card">
+        <div class="brand-mark">C</div>
+        <p class="eyebrow">PAINEL ADMINISTRATIVO</p>
+        <h1>Gestão de pagamentos</h1>
+        <p class="muted">Acede para consultar e confirmar pagamentos recebidos.</p>
+        <form id="login-form">
+          <label for="email">E-mail</label>
+          <input id="email" type="email" autocomplete="username" required placeholder="admin@exemplo.com">
+          <label for="password">Palavra-passe</label>
+          <input id="password" type="password" autocomplete="current-password" required placeholder="A tua palavra-passe">
+          <button class="btn btn-primary full" type="submit">Entrar no painel</button>
+          <p class="form-error" id="login-error" role="alert"></p>
+        </form>
+        <p class="tiny muted">O acesso é exclusivo para administradores autorizados.</p>
+      </div>
+    </section>
+
+    <section id="dashboard-view" class="hidden">
+      <aside class="sidebar">
+        <div class="side-brand"><span class="brand-mark small">C</span><span>CHECKOUT<small>ADMIN</small></span></div>
+        <nav><a class="nav-item active" href="#overview">▦ <span>Visão geral</span></a><a class="nav-item" href="#sales">▤ <span>Vendas</span></a></nav>
+        <div class="side-bottom"><span class="status-dot"></span> Sistema ligado <button id="logout-btn" class="logout-btn">Terminar sessão</button></div>
+      </aside>
+
+      <div class="main-area">
+        <header class="topbar">
+          <div><p class="eyebrow">PAINEL DE CONTROLO</p><h1>Visão geral</h1></div>
+          <div class="admin-chip"><span class="avatar">A</span><span id="admin-email">Administrador</span></div>
+        </header>
+
+        <section class="notice"><span class="notice-icon">i</span><div><strong>Confirmação manual activa</strong><p>Um pedido só passa a “Pago” depois de confirmares o recebimento no extrato PayPay ou Unitel Money. Comprovativos e códigos enviados pelo cliente não confirmam o pagamento automaticamente.</p></div></section>
+
+        <section class="stats-grid" aria-label="Resumo das vendas">
+          <article class="stat-card"><span class="stat-label">Vendas totais</span><strong id="stat-total">—</strong><span class="stat-foot">Todos os pedidos registados</span></article>
+          <article class="stat-card"><span class="stat-label">Pendentes</span><strong id="stat-pending">—</strong><span class="stat-foot">Aguardam verificação</span></article>
+          <article class="stat-card"><span class="stat-label">Pagas</span><strong id="stat-paid">—</strong><span class="stat-foot">Recebimento confirmado</span></article>
+          <article class="stat-card"><span class="stat-label">Faturamento confirmado</span><strong id="stat-revenue">—</strong><span class="stat-foot">Soma das vendas pagas</span></article>
+        </section>
+
+        <section class="panel" id="sales">
+          <div class="panel-head"><div><p class="eyebrow">GESTÃO</p><h2>Vendas recentes</h2></div><button id="refresh-btn" class="btn btn-light">↻ Actualizar</button></div>
+          <div class="filters">
+            <input id="search-input" type="search" placeholder="Pesquisar cliente, telefone ou referência…">
+            <select id="status-filter" aria-label="Filtrar por estado"><option value="all">Todos os estados</option><option value="pending">Pendentes</option><option value="paid">Pagas</option><option value="rejected">Rejeitadas</option></select>
+          </div>
+          <div class="table-wrap">
+            <table><thead><tr><th>CLIENTE</th><th>VALOR</th><th>MÉTODO</th><th>REFERÊNCIA / CÓDIGO</th><th>DATA</th><th>ESTADO</th><th></th></tr></thead><tbody id="sales-body"><tr><td colspan="7" class="empty">A carregar vendas…</td></tr></tbody></table>
+          </div>
+          <p class="table-note" id="table-note">Os dados são carregados da base de dados.</p>
+        </section>
+      </div>
+    </section>
+    <div id="toast" class="toast" role="status"></div>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
