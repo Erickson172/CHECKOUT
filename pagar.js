@@ -36,8 +36,8 @@ async function loadCheckout(){
   ${checkout.description?'<p class="public-description">'+esc(checkout.description)+'</p>':''}</div>
   </div>
   <form class="public-form" id="order-form">
-  <input id="customer-name" required minlength="2" maxlength="120" autocomplete="name" aria-label="Nome">
-  <input id="customer-phone" required minlength="6" maxlength="40" autocomplete="tel" aria-label="Número">
+  <input id="customer-name" required minlength="2" maxlength="120" autocomplete="name" aria-label="Nome completo" placeholder="Escreva o Seu Nome Completo">
+  <input id="customer-phone" required minlength="6" maxlength="40" autocomplete="tel" aria-label="Número de telefone" placeholder="Escreva o Seu Número">
   <div class="payment-select-wrap"><select id="payment-method" required><option value="${esc(configuredMethod)}">Pagamento por referência</option></select></div>
   <button type="submit"><span>Confirmar e pagar</span><span>${money(checkout.amount_kz)}</span></button><p class="public-message" id="form-message" role="status"></p></form>`;
   document.getElementById("order-form").addEventListener("submit",async e=>{
