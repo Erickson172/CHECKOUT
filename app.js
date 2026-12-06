@@ -26,10 +26,27 @@ function showLogin() {
   loginView.classList.remove("hidden");
   dashboardView.classList.add("hidden");
 }
+const pageTitles = { overview: "Visão geral", checkouts: "Checkouts", integrations: "Integrações", sales: "Vendas" };
+function showPage(page, updateHash = true) {
+  const selected = pageTitles[page] ? page : "overview";
+  document.querySelectorAll(".page-view").forEach(view => view.classList.toggle("hidden", view.id !== selected));
+  document.querySelectorAll(".sidebar .nav-item").forEach(link => link.classList.toggle("active", link.dataset.view === selected));
+  $("page-title").textContent = pageTitles[selected];
+  if (updateHash && location.hash !== "#" + selected) history.replaceState(null, "", "#" + selected);
+}
+document.querySelector(".sidebar nav").addEventListener("click", event => {
+  const link = event.target.closest("a[data-view]");
+  if (!link) return;
+  event.preventDefault();
+  showPage(link.dataset.view);
+});
+window.addEventListener("hashchange", () => showPage(location.hash.slice(1), false));
+
 function showDashboard(user) {
   loginView.classList.add("hidden");
   dashboardView.classList.remove("hidden");
   $("admin-email").textContent = user.email || "Administrador";
+  showPage(location.hash.slice(1) || "overview", false);
   loadSales();
   loadCheckouts();
   loadIntegrations();
