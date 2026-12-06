@@ -30,7 +30,7 @@ function showDashboard(user) {
   loginView.classList.add("hidden");
   dashboardView.classList.remove("hidden");
   $("admin-email").textContent = user.email || "Administrador";
-  loadSales();
+  loadSales();\n  loadCheckouts();
 }
 async function loadSales() {
   $("sales-body").innerHTML = '<tr><td colspan="7" class="empty">A carregar vendas…</td></tr>';
@@ -123,3 +123,86 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.includes("COLOCA_") || S
   if (data.session) showDashboard(data.session.user); else showLogin();
   supabase.auth.onAuthStateChange((_event, session) => { if (session) showDashboard(session.user); else showLogin(); });
 }
+
+// Gestão de checkouts
+let checkouts = [];
+function slugify(value) {
+  return String(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase()
+    .replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);
+}
+function openCheckoutForm(item=null) {
+  $("checkout-form").reset();
+  $("checkout-id").value = item?.id || "";
+  $("checkout-form-title").textContent = item ? "Editar checkout" : "Novo checkout";
+  $("checkout-name").value = item?.name || "";
+  $("checkout-price").value = item?.amount_kz || "";
+  $("checkout-description").value = item?.description || "";
+  $("checkout-image-url").value = item?.image_url || "";
+  document.querySelectorAll('input[name="checkout-method"]').forEach(el => el.checked = item ? item.payment_methods.includes(el.value) : true);
+  $("checkout-image-file").value = "";
+  $("checkout-error").textContent = "";
+  $("checkout-form-wrap").classList.remove("hidden");
+  $("checkout-form-wrap").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function loadCheckouts() {
+  const {data,error}=await supabase.from("checkouts").select("*").order("created_at",{ascending:false});
+  if(error){$("checkouts-list").innerHTML='<p class="empty">Não foi possível carregar os checkouts. Executa primeiro o SQL actualizado no Supabase.</p>';return;}
+  checkouts=data||[];
+  renderCheckouts();
+}
+function renderCheckouts() {
+  if(!checkouts.length){$("checkouts-list").innerHTML='<p class="empty">Ainda não criaste nenhum checkout.</p>';return;}
+  $("checkouts-list").innerHTML=checkouts.map(c=>`<article class="checkout-item">
+    <div class="checkout-thumb">${c.image_url?'<img src="'+escapeAttr(c.image_url)+'" alt="">':'<span>IMG</span>'}</div>
+    <div class="checkout-info"><strong>${escapeHtml(c.name)}</strong><span>${money(c.amount_kz)}</span><small>${escapeHtml(c.description||"Sem descrição")}</small><small class="checkout-url">${escapeHtml(location.origin+'/pagar.html?c='+c.slug)}</small></div>
+    <span class="pill ${c.is_active?'paid':'rejected'}">${c.is_active?'Activo':'Inactivo'}</span>
+    <div class="checkout-actions"><button class="mini-btn" data-checkout-action="copy" data-id="${c.id}">Copiar link</button><button class="mini-btn" data-checkout-action="edit" data-id="${c.id}">Editar</button><button class="mini-btn" data-checkout-action="toggle" data-id="${c.id}">${c.is_active?'Desactivar':'Activar'}</button></div>
+  </article>`).join("");
+}
+async function uploadCheckoutImage(file) {
+  if(!file) return null;
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)) throw new Error("Usa uma imagem JPG, PNG ou WEBP.");
+  if(file.size>5*1024*1024) throw new Error("A imagem deve ter no máximo 5 MB.");
+  const safeName=file.name.toLowerCase().replace(/[^a-z0-9._-]/g,"-");
+  const path=crypto.randomUUID()+"-"+safeName;
+  const {error}=await supabase.storage.from("checkout-images").upload(path,file,{upsert:false,contentType:file.type});
+  if(error) throw error;
+  return supabase.storage.from("checkout-images").getPublicUrl(path).data.publicUrl;
+}
+$("new-checkout-btn").addEventListener("click",()=>openCheckoutForm());
+$("cancel-checkout-btn").addEventListener("click",()=>$("checkout-form-wrap").classList.add("hidden"));
+$("checkout-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const errorEl=$("checkout-error"); errorEl.textContent="";
+  const methods=[...document.querySelectorAll('input[name="checkout-method"]:checked')].map(el=>el.value);
+  if(!methods.length){errorEl.textContent="Selecciona pelo menos um método de pagamento.";return;}
+  const name=$("checkout-name").value.trim();
+  const price=Number($("checkout-price").value);
+  if(!Number.isSafeInteger(price)||price<1){errorEl.textContent="Indica um preço válido em Kwanzas.";return;}
+  const btn=$("checkout-form").querySelector('button[type="submit"]');btn.disabled=true;
+  try{
+    const file=$("checkout-image-file").files[0];
+    let imageUrl=$("checkout-image-url").value.trim()||null;
+    if(file) imageUrl=await uploadCheckoutImage(file);
+    const id=$("checkout-id").value;
+    const payload={name,amount_kz:price,description:$("checkout-description").value.trim()||null,image_url:imageUrl,payment_methods:methods};
+    if(!id) payload.slug=slugify(name)+"-"+crypto.randomUUID().slice(0,8);
+    const query=id?supabase.from("checkouts").update(payload).eq("id",id):supabase.from("checkouts").insert(payload);
+    const {error}=await query;
+    if(error) throw error;
+    toast(id?"Checkout actualizado.":"Checkout criado.");
+    $("checkout-form-wrap").classList.add("hidden");
+    await loadCheckouts();
+  }catch(error){errorEl.textContent=error.message||"Não foi possível guardar o checkout.";}
+  finally{btn.disabled=false;}
+});
+$("checkouts-list").addEventListener("click",async event=>{
+  const btn=event.target.closest("button[data-checkout-action]");if(!btn)return;
+  const item=checkouts.find(c=>c.id===btn.dataset.id);if(!item)return;
+  const action=btn.dataset.checkoutAction;
+  if(action==="edit"){openCheckoutForm(item);return;}
+  if(action==="copy"){await navigator.clipboard.writeText(location.origin+"/pagar.html?c="+item.slug);toast("Link copiado.");return;}
+  const {error}=await supabase.from("checkouts").update({is_active:!item.is_active}).eq("id",item.id);
+  if(error){toast("Não foi possível alterar o estado: "+error.message);return;}
+  await loadCheckouts();
+});
