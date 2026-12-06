@@ -125,7 +125,7 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.includes("COLOCA_") || S
 }
 
 // Gestão de checkouts
-let checkouts = [];
+var checkouts = [];
 function slugify(value) {
   return String(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase()
     .replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);
