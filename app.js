@@ -26,12 +26,12 @@ function showLogin() {
   loginView.classList.remove("hidden");
   dashboardView.classList.add("hidden");
 }
-const pageTitles = { overview: "Visão geral", checkouts: "Checkouts", integrations: "Integrações", sales: "Vendas" };
+const pageTitles = { overview: "Painel de desempenho", checkouts: "Checkouts", integrations: "Integrações", sales: "Vendas" };
 function showPage(page, updateHash = true) {
   const selected = pageTitles[page] ? page : "overview";
   document.querySelectorAll(".page-view").forEach(view => view.classList.toggle("hidden", view.id !== selected));
   document.querySelectorAll(".sidebar .nav-item").forEach(link => link.classList.toggle("active", link.dataset.view === selected));
-  $("page-title").textContent = pageTitles[selected];
+  if ($("page-title")) $("page-title").textContent = pageTitles[selected];
   if (updateHash && location.hash !== "#" + selected) history.replaceState(null, "", "#" + selected);
 }
 document.querySelector(".sidebar nav").addEventListener("click", event => {
@@ -45,7 +45,8 @@ window.addEventListener("hashchange", () => showPage(location.hash.slice(1), fal
 function showDashboard(user) {
   loginView.classList.add("hidden");
   dashboardView.classList.remove("hidden");
-  $("admin-email").textContent = user.email || "Administrador";
+  const now = new Date();
+  $("dashboard-date").textContent = "Aqui está o resumo da sua conta · " + new Intl.DateTimeFormat("pt-AO", { weekday:"long", day:"2-digit", month:"long", year:"numeric" }).format(now);
   showPage(location.hash.slice(1) || "overview", false);
   loadSales();
   loadCheckouts();
@@ -67,13 +68,56 @@ async function loadSales() {
   }));
   render();
 }
-function render() {
-  const pending = sales.filter(s => s.status === "pending").length;
+let chartPeriod = "7";
+function renderOverview() {
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const paid = sales.filter(s => s.status === "paid");
+  const paidTotal = paid.reduce((sum,s) => sum + Number(s.amount_kz || 0),0);
+  const todayTotal = paid.filter(s => new Date(s.created_at) >= startToday).reduce((sum,s) => sum + Number(s.amount_kz || 0),0);
+  const pending = sales.filter(s => s.status === "pending").length;
+  const periodStart = chartPeriod === "all" ? null : new Date(now.getFullYear(), now.getMonth(), now.getDate() - (Number(chartPeriod) - 1));
+  const periodSales = sales.filter(s => !periodStart || new Date(s.created_at) >= periodStart);
+  $("stat-today").textContent = money(todayTotal);
+  $("stat-balance").textContent = money(paidTotal);
+  $("stat-period-sales").textContent = periodSales.length;
+  $("stat-average").textContent = money(paid.length ? paidTotal / paid.length : 0);
   $("stat-total").textContent = sales.length;
   $("stat-pending").textContent = pending;
-  $("stat-paid").textContent = paid.length;
-  $("stat-revenue").textContent = money(paid.reduce((sum,s) => sum + Number(s.amount_kz || 0),0));
+  renderRevenueChart(paid, now);
+}
+function renderRevenueChart(paid, now) {
+  const oldest = paid.length ? Math.min(...paid.map(s => new Date(s.created_at).getTime())) : now.getTime();
+  const days = chartPeriod === "all" ? Math.min(90, Math.max(7, Math.ceil((now.getTime()-oldest)/86400000)+1)) : Number(chartPeriod);
+  const points = [];
+  for(let i=days-1;i>=0;i--){
+    const day=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i), next=new Date(day); next.setDate(next.getDate()+1);
+    const amount=paid.filter(s=>{const d=new Date(s.created_at);return d>=day&&d<next;}).reduce((sum,s)=>sum+Number(s.amount_kz||0),0);
+    points.push({day,amount});
+  }
+  const total=points.reduce((sum,p)=>sum+p.amount,0), max=Math.max(1000,...points.map(p=>p.amount)), axisMax=Math.ceil(max/1000)*1000;
+  const count=paid.filter(s=>new Date(s.created_at)>=points[0].day).length;
+  $("chart-total").textContent=money(total);
+  $("chart-usd").textContent="$"+(total/1200).toFixed(2);
+  $("chart-caption").textContent=(chartPeriod==="all"?"Total":"Últimos "+chartPeriod+" dias")+" · "+count+" vendas";
+  const yLabels=[axisMax,axisMax*.75,axisMax*.5,axisMax*.25,0];
+  $("chart-y-labels").innerHTML=yLabels.map(v=>'<span>'+new Intl.NumberFormat("pt-AO",{maximumFractionDigits:0}).format(v/1000)+' Kz</span>').join("");
+  const coords=points.map((p,i)=>({x:i*900/Math.max(1,points.length-1),y:245-(p.amount/axisMax)*220}));
+  const grid=yLabels.map((v,i)=>'<line x1="0" y1="'+(i*55)+'" x2="900" y2="'+(i*55)+'" class="chart-grid-line"/>').join("");
+  const line=coords.map(p=>p.x+","+p.y).join(" ");
+  const dots=coords.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="3.5" class="chart-dot"/>').join("");
+  $("revenue-chart").innerHTML=grid+'<polyline points="'+line+'" class="chart-line"/>'+dots;
+  const indices=[...new Set([0,Math.floor((points.length-1)/3),Math.floor(2*(points.length-1)/3),points.length-1])];
+  $("chart-x-labels").innerHTML=indices.map(i=>'<span>'+new Intl.DateTimeFormat("pt-AO",{day:"2-digit",month:"2-digit"}).format(points[i].day)+'</span>').join("");
+}
+document.querySelector(".chart-periods").addEventListener("click",event=>{
+  const button=event.target.closest("button[data-period]");if(!button)return;
+  chartPeriod=button.dataset.period;
+  document.querySelectorAll(".period-btn").forEach(b=>b.classList.toggle("active",b===button));
+  renderOverview();
+});
+function render() {
+  renderOverview();
   const term = $("search-input").value.trim().toLowerCase();
   const filter = $("status-filter").value;
   const filtered = sales.filter(s => {
