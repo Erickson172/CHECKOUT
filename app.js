@@ -135,7 +135,11 @@ function render() {
     const proof = s.proof_url ? (s.proof_signed_url ? `<a href="${escapeAttr(s.proof_signed_url)}" target="_blank" rel="noopener">Ver comprovativo</a>` : '<span class="subline">Comprovativo carregado</span>') : '<span class="subline">Sem comprovativo</span>';
     const actions = s.status === "pending"
       ? `<div class="row-actions"><button class="mini-btn approve" data-action="paid" data-id="${safeId}">Confirmar pago</button><button class="mini-btn" data-action="rejected" data-id="${safeId}">Rejeitar</button></div>`
-      : '<span class="subline">Sem acções</span>';
+      : s.status === "paid" && s.utmify_status !== "sent"
+        ? `<div class="row-actions"><button class="mini-btn" data-action="retry-utmify" data-id="${safeId}">Reenviar UTMify</button></div><span class="subline">UTMify: ${escapeHtml(s.utmify_status || "por enviar")}</span>`
+        : s.status === "paid"
+          ? '<span class="subline">UTMify: enviado</span>'
+          : '<span class="subline">Sem acções</span>';
     return `<tr>
       <td><span class="customer">${escapeHtml(s.customer_name || "—")}</span><span class="subline">${escapeHtml(s.customer_phone || "")}</span>${proof}</td>
       <td><span class="amount">${money(s.amount_kz)}</span></td>
@@ -167,22 +171,56 @@ $("sales-body").addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
   const sale = sales.find(s => String(s.id) === button.dataset.id);
-  if (!sale || sale.status !== "pending") return;
-  const nextStatus = button.dataset.action;
-  const promptText = nextStatus === "paid"
-    ? "Confirma que verificaste o recebimento deste valor no extrato PayPay ou Unitel Money?"
-    : "Confirmas que pretendes rejeitar este pedido?";
-  if (!window.confirm(promptText)) return;
-  button.disabled = true;
-  const { data: userData } = await supabase.auth.getUser();
-  const { error } = await supabase.from("sales").update({
-    status: nextStatus,
-    reviewed_by: userData.user.id,
-    reviewed_at: new Date().toISOString()
-  }).eq("id", sale.id).eq("status", "pending");
-  if (error) { toast("Não foi possível actualizar: " + error.message); button.disabled = false; return; }
-  toast(nextStatus === "paid" ? "Pagamento marcado como confirmado." : "Pedido rejeitado.");
-  await loadSales();
+  if (!sale) return;
+  const action = button.dataset.action;
+
+  if (action === "paid") {
+    if (sale.status !== "pending") return;
+    if (!window.confirm("Confirma que verificaste o recebimento deste valor no extrato PayPay ou Unitel Money?")) return;
+    button.disabled = true;
+    const { data, error } = await supabase.functions.invoke("shoppay-integrations", {
+      body: { action: "confirm_sale", sale_id: sale.id }
+    });
+    if (error || !data?.success) {
+      toast(data?.error || error?.message || "Não foi possível confirmar e enviar a venda.");
+      await loadSales();
+      return;
+    }
+    toast(data.already_sent ? "Venda já estava enviada à UTMify." : "Pagamento confirmado e enviado à UTMify.");
+    await loadSales();
+    return;
+  }
+
+  if (action === "retry-utmify") {
+    if (sale.status !== "paid" || sale.utmify_status === "sent") return;
+    button.disabled = true;
+    const { data, error } = await supabase.functions.invoke("shoppay-integrations", {
+      body: { action: "retry_utmify", sale_id: sale.id }
+    });
+    if (error || !data?.success) {
+      toast(data?.error || error?.message || "Não foi possível reenviar à UTMify.");
+      await loadSales();
+      return;
+    }
+    toast("Venda enviada à UTMify com sucesso.");
+    await loadSales();
+    return;
+  }
+
+  if (action === "rejected") {
+    if (sale.status !== "pending") return;
+    if (!window.confirm("Confirmas que pretendes rejeitar este pedido?")) return;
+    button.disabled = true;
+    const { data: userData } = await supabase.auth.getUser();
+    const { error } = await supabase.from("sales").update({
+      status: "rejected",
+      reviewed_by: userData.user.id,
+      reviewed_at: new Date().toISOString()
+    }).eq("id", sale.id).eq("status", "pending");
+    if (error) { toast("Não foi possível actualizar: " + error.message); button.disabled = false; return; }
+    toast("Pedido rejeitado.");
+    await loadSales();
+  }
 });
 
 if (!SUPABASE_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.includes("COLOCA_") || SUPABASE_ANON_KEY.includes("COLOCA_")) {
