@@ -1,6 +1,5 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-const supabase=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+
 const root=document.getElementById("checkout-card");
 const params=new URLSearchParams(location.search);
 const slug=params.get("c");
@@ -9,37 +8,47 @@ const money=v=>new Intl.NumberFormat("pt-AO",{maximumFractionDigits:0}).format(N
 const cookie=n=>document.cookie.split("; ").find(x=>x.startsWith(n+"="))?.split("=").slice(1).join("=")||null;
 function attribution(){const u=new URLSearchParams(location.search);const data={};for(const [k,v] of u.entries())if(k.startsWith("utm_")||["fbclid","gclid","ttclid"].includes(k))data[k]=v;return data;}
 function showError(message){root.innerHTML='<h1>Checkout indisponível</h1><p class="public-description">'+esc(message)+'</p>';}
-if(!slug){showError("O link do checkout é inválido.");}
-else{
- const {data:checkout,error}=await supabase.from("checkouts").select("name,description,amount_kz,image_url,payment_methods").eq("slug",slug).eq("is_active",true).maybeSingle();
- if(error||!checkout){showError("Este checkout não existe ou está temporariamente inactivo.");}
- else{
- const configuredMethod=checkout.payment_methods?.[0];
- if(!configuredMethod){showError("Este checkout ainda não tem um método de pagamento configurado.");}
- else {
- root.innerHTML=`
- <div class="product-head">
- ${checkout.image_url?'<img class="public-image" src="'+esc(checkout.image_url)+'" alt="'+esc(checkout.name)+'">':''}
- <div class="product-copy"><h1>${esc(checkout.name)}</h1>
- <div class="public-price">${money(checkout.amount_kz)}</div>
- ${checkout.description?'<p class="public-description">'+esc(checkout.description)+'</p>':''}</div>
- </div>
- <form class="public-form" id="order-form">
- <input id="customer-name" required minlength="2" maxlength="120" autocomplete="name" aria-label="Nome">
- <input id="customer-phone" required minlength="6" maxlength="40" autocomplete="tel" aria-label="Número">
- <div class="payment-select-wrap"><select id="payment-method" required><option value="${esc(configuredMethod)}">Pagamento por referência</option></select></div>
- <button type="submit"><span>Confirmar e pagar</span><span>${money(checkout.amount_kz)}</span></button><p class="public-message" id="form-message" role="status"></p></form>`;
- document.getElementById("order-form").addEventListener("submit",async e=>{
- e.preventDefault();const btn=e.currentTarget.querySelector("button");const msg=document.getElementById("form-message");btn.disabled=true;msg.textContent="A registar o teu pedido…";
- const paymentMethod=configuredMethod;
- const {data,error}=await supabase.rpc("create_public_sale",{p_slug:slug,p_customer_name:document.getElementById("customer-name").value.trim(),p_customer_phone:document.getElementById("customer-phone").value.trim(),p_payment_method:paymentMethod,p_utm_data:attribution(),p_fbp:cookie("_fbp"),p_fbc:cookie("_fbc")});
- if(error){msg.className="public-message error";msg.textContent=error.message||"Não foi possível registar o pedido.";btn.disabled=false;return;}
- const paymentDetails={
- "PayPay":{entity:"10116",reference:"963591776"},
- "Unitel Money":{entity:"00930",reference:"941492716"}
- }[paymentMethod];
- const instructions=paymentDetails?'<section class="payment-instructions"><h2>Dados para pagamento — '+esc(paymentMethod)+'</h2><p><strong>Entidade:</strong> '+esc(paymentDetails.entity)+'</p><p><strong>Referência:</strong> '+esc(paymentDetails.reference)+'</p><p><strong>Valor:</strong> '+money(checkout.amount_kz)+'</p></section>':'';
- root.innerHTML='<p class="eyebrow">PEDIDO REGISTADO</p><h1>Pedido enviado com sucesso</h1><p class="public-description">Utiliza os dados abaixo para efectuar o pagamento. O teu pedido ficará pendente até à confirmação do recebimento.</p>'+instructions+'<p class="public-message">Código do pedido: '+esc(data)+'</p><p class="public-description">Guarda os dados e confirma que o valor enviado corresponde ao valor do produto.</p>';
- });
- }
+async function supabaseRequest(path,options={}){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(SUPABASE_URL+"/rest/v1/"+path,{...options,signal:controller.signal,headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,"Content-Type":"application/json",...(options.headers||{})}});
+  const body=await response.text();
+  let data=null;try{data=body?JSON.parse(body):null;}catch{}
+  if(!response.ok)throw new Error(data?.message||data?.hint||"Erro de comunicação com o servidor ("+response.status+").");
+  return data;
+ }finally{clearTimeout(timer);}
 }
+async function loadCheckout(){
+ if(!slug){showError("O link do checkout é inválido.");return;}
+ try{
+  const query="checkouts?select=name,description,amount_kz,image_url,payment_methods&slug=eq."+encodeURIComponent(slug)+"&is_active=eq.true&limit=1";
+  const rows=await supabaseRequest(query);
+  const checkout=rows?.[0];
+  if(!checkout){showError("Este checkout não existe ou está temporariamente inactivo.");return;}
+  const configuredMethod=checkout.payment_methods?.[0];
+  if(!configuredMethod){showError("Este checkout ainda não tem um método de pagamento configurado.");return;}
+  root.innerHTML=`
+  <div class="product-head">
+  ${checkout.image_url?'<img class="public-image" src="'+esc(checkout.image_url)+'" alt="'+esc(checkout.name)+'">':''}
+  <div class="product-copy"><h1>${esc(checkout.name)}</h1>
+  <div class="public-price">${money(checkout.amount_kz)}</div>
+  ${checkout.description?'<p class="public-description">'+esc(checkout.description)+'</p>':''}</div>
+  </div>
+  <form class="public-form" id="order-form">
+  <input id="customer-name" required minlength="2" maxlength="120" autocomplete="name" aria-label="Nome">
+  <input id="customer-phone" required minlength="6" maxlength="40" autocomplete="tel" aria-label="Número">
+  <div class="payment-select-wrap"><select id="payment-method" required><option value="${esc(configuredMethod)}">Pagamento por referência</option></select></div>
+  <button type="submit"><span>Confirmar e pagar</span><span>${money(checkout.amount_kz)}</span></button><p class="public-message" id="form-message" role="status"></p></form>`;
+  document.getElementById("order-form").addEventListener("submit",async e=>{
+   e.preventDefault();const btn=e.currentTarget.querySelector("button");const msg=document.getElementById("form-message");btn.disabled=true;msg.textContent="A registar o teu pedido…";
+   try{
+    const data=await supabaseRequest("rpc/create_public_sale",{method:"POST",body:JSON.stringify({p_slug:slug,p_customer_name:document.getElementById("customer-name").value.trim(),p_customer_phone:document.getElementById("customer-phone").value.trim(),p_payment_method:configuredMethod,p_utm_data:attribution(),p_fbp:cookie("_fbp"),p_fbc:cookie("_fbc")})});
+    const paymentDetails={"PayPay":{entity:"10116",reference:"963591776"},"Unitel Money":{entity:"00930",reference:"941492716"}}[configuredMethod];
+    const instructions=paymentDetails?'<section class="payment-instructions"><h2>Dados para pagamento — '+esc(configuredMethod)+'</h2><p><strong>Entidade:</strong> '+esc(paymentDetails.entity)+'</p><p><strong>Referência:</strong> '+esc(paymentDetails.reference)+'</p><p><strong>Valor:</strong> '+money(checkout.amount_kz)+'</p></section>':'';
+    root.innerHTML='<p class="eyebrow">PEDIDO REGISTADO</p><h1>Pedido enviado com sucesso</h1><p class="public-description">Utiliza os dados abaixo para efectuar o pagamento. O teu pedido ficará pendente até à confirmação do recebimento.</p>'+instructions+'<p class="public-message">Código do pedido: '+esc(data)+'</p><p class="public-description">Guarda os dados e confirma que o valor enviado corresponde ao valor do produto.</p>';
+   }catch(error){msg.className="public-message error";msg.textContent=error.name==="AbortError"?"O servidor demorou demasiado a responder. Tenta novamente.":error.message;btn.disabled=false;}
+  });
+ }catch(error){showError(error.name==="AbortError"?"A ligação ao servidor demorou demasiado. Actualiza a página e tenta novamente.":error.message||"Não foi possível carregar os dados do checkout.");}
+}
+loadCheckout();
