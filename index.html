@@ -53,7 +53,17 @@
           <div class="panel-head"><div><p class="eyebrow">CONFIGURAÇÕES</p><h2>Integrações</h2></div></div>
           <div class="integration-content">
             <div class="integration-card">
-              <h3>UTMify</h3>
+              <div class="integration-title-row"><h3>UTMify</h3><span id="utmify-connection-status" class="connection-status disconnected">Não ligada</span></div>
+              <p class="muted">Liga a tua conta UTMify para que a SHOPPAY possa enviar as vendas confirmadas.</p>
+              <form id="utmify-token-form" class="integration-form">
+                <label for="utmify-api-token">Credencial API (token)</label>
+                <input id="utmify-api-token" type="password" autocomplete="new-password" placeholder="Cola aqui o token da UTMify" required>
+                <small class="muted">O token será enviado directamente ao servidor. Nunca será apresentado novamente nem guardado no navegador.</small>
+                <button class="btn btn-primary" type="submit">Conectar UTMify</button>
+                <p class="form-error" id="utmify-token-message" role="status"></p>
+              </form>
+              <div class="integration-divider"></div>
+              <h3>Taxa de conversão</h3>
               <p class="muted">Define a taxa manual utilizada para converter o valor das vendas de Kwanzas para dólares antes do envio à UTMify.</p>
               <form id="utmify-rate-form" class="integration-form">
                 <label for="usd-to-kz">Taxa de conversão</label>
