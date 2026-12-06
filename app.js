@@ -69,6 +69,7 @@ async function loadSales() {
   render();
 }
 let chartPeriod = "7";
+let usdToKz = 1200;
 function renderOverview() {
   const now = new Date();
   const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -81,6 +82,7 @@ function renderOverview() {
   $("stat-today").textContent = money(todayTotal);
   $("stat-balance").textContent = money(paidTotal);
   $("stat-period-sales").textContent = periodSales.length;
+  $("period-sales-label").textContent = chartPeriod === "all" ? "Todo o período" : "Últimos " + chartPeriod + " dias";
   $("stat-average").textContent = money(paid.length ? paidTotal / paid.length : 0);
   $("stat-total").textContent = sales.length;
   $("stat-pending").textContent = pending;
@@ -88,7 +90,7 @@ function renderOverview() {
 }
 function renderRevenueChart(paid, now) {
   const oldest = paid.length ? Math.min(...paid.map(s => new Date(s.created_at).getTime())) : now.getTime();
-  const days = chartPeriod === "all" ? Math.min(90, Math.max(7, Math.ceil((now.getTime()-oldest)/86400000)+1)) : Number(chartPeriod);
+  const days = chartPeriod === "all" ? Math.max(7, Math.ceil((now.getTime()-oldest)/86400000)+1) : Number(chartPeriod);
   const points = [];
   for(let i=days-1;i>=0;i--){
     const day=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i), next=new Date(day); next.setDate(next.getDate()+1);
@@ -98,7 +100,7 @@ function renderRevenueChart(paid, now) {
   const total=points.reduce((sum,p)=>sum+p.amount,0), max=Math.max(1000,...points.map(p=>p.amount)), axisMax=Math.ceil(max/1000)*1000;
   const count=paid.filter(s=>new Date(s.created_at)>=points[0].day).length;
   $("chart-total").textContent=money(total);
-  $("chart-usd").textContent="$"+(total/1200).toFixed(2);
+  $("chart-usd").textContent="$"+(total/usdToKz).toFixed(2);
   $("chart-caption").textContent=(chartPeriod==="all"?"Total":"Últimos "+chartPeriod+" dias")+" · "+count+" vendas";
   const yLabels=[axisMax,axisMax*.75,axisMax*.5,axisMax*.25,0];
   $("chart-y-labels").innerHTML=yLabels.map(v=>'<span>'+new Intl.NumberFormat("pt-AO",{maximumFractionDigits:0}).format(v/1000)+' Kz</span>').join("");
@@ -241,7 +243,7 @@ async function loadIntegrations() {
     message.textContent = "Não foi possível carregar. Executa o ficheiro supabase/utmify-settings.sql no Supabase.";
     return;
   }
-  if (data) $("usd-to-kz").value = Number(data.usd_to_kz);
+  if (data) { usdToKz = Number(data.usd_to_kz); $("usd-to-kz").value = usdToKz; renderOverview(); }
 }
 $("utmify-rate-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -266,6 +268,8 @@ $("utmify-rate-form").addEventListener("submit", async event => {
     message.textContent = "Não foi possível guardar a taxa. Confirma se executaste o SQL de integrações.";
   } else {
     message.textContent = "Taxa guardada com sucesso.";
+    usdToKz = rate;
+    renderOverview();
     toast("Taxa USD/Kz actualizada.");
   }
   button.disabled = false;
