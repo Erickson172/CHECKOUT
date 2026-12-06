@@ -131,8 +131,49 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.includes("COLOCA_") || S
   supabase.auth.onAuthStateChange((_event, session) => { if (session) showDashboard(session.user); else showLogin(); });
 }
 
+// Ligação segura da conta UTMify através da Edge Function
+async function loadUtmifyConnection() {
+  const status = $("utmify-connection-status");
+  const message = $("utmify-token-message");
+  const { data, error } = await supabase.functions.invoke("shoppay-integrations", {
+    body: { action: "utmify_status" }
+  });
+  if (error || !data) {
+    status.textContent = "A verificar ligação";
+    status.className = "connection-status disconnected";
+    if (message) message.textContent = "A ligação segura será activada após concluir a configuração do servidor.";
+    return;
+  }
+  const connected = data.connected === true;
+  status.textContent = connected ? "Ligada" : "Não ligada";
+  status.className = "connection-status " + (connected ? "connected" : "disconnected");
+}
+$("utmify-token-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const input = $("utmify-api-token");
+  const message = $("utmify-token-message");
+  const button = $("utmify-token-form").querySelector('button[type="submit"]');
+  const token = input.value.trim();
+  if (!token) { message.textContent = "Insere a credencial API da UTMify."; return; }
+  button.disabled = true;
+  message.textContent = "A proteger e guardar a credencial…";
+  const { data, error } = await supabase.functions.invoke("shoppay-integrations", {
+    body: { action: "save_utmify_token", token }
+  });
+  input.value = "";
+  if (error || !data?.success) {
+    message.textContent = data?.error || "Não foi possível guardar. A configuração segura do servidor ainda precisa de ser concluída.";
+  } else {
+    message.textContent = "Credencial guardada com segurança.";
+    toast("UTMify ligada à SHOPPAY.");
+    await loadUtmifyConnection();
+  }
+  button.disabled = false;
+});
+
 // Configuração da taxa manual utilizada pela integração UTMify
 async function loadIntegrations() {
+  loadUtmifyConnection();
   const message = $("utmify-rate-message");
   const { data, error } = await supabase.from("utmify_settings").select("usd_to_kz").eq("id", true).maybeSingle();
   if (error) {
