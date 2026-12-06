@@ -160,7 +160,7 @@ function renderCheckouts() {
   if(!checkouts.length){$("checkouts-list").innerHTML='<p class="empty">Ainda não criaste nenhum checkout.</p>';return;}
   $("checkouts-list").innerHTML=checkouts.map(c=>`<article class="checkout-item">
     <div class="checkout-thumb">${c.image_url?'<img src="'+escapeAttr(c.image_url)+'" alt="">':'<span>IMG</span>'}</div>
-    <div class="checkout-info"><strong>${escapeHtml(c.name)}</strong><span>${money(c.amount_kz)}</span><small>${escapeHtml(c.description||"Sem descrição")}</small><small class="checkout-url">${escapeHtml(location.origin+'/pagar.html?c='+c.slug)}</small></div>
+    <div class="checkout-info"><strong>${escapeHtml(c.name)}</strong><span>${money(c.amount_kz)}</span><small>${escapeHtml(c.description||"Sem descrição")}</small><small class="checkout-url">${escapeHtml(location.origin+'/'+c.slug)}</small></div>
     <span class="pill ${c.is_active?'paid':'rejected'}">${c.is_active?'Activo':'Inactivo'}</span>
     <div class="checkout-actions"><button class="mini-btn" data-checkout-action="copy" data-id="${c.id}">Copiar link</button><button class="mini-btn" data-checkout-action="edit" data-id="${c.id}">Editar</button><button class="mini-btn" data-checkout-action="toggle" data-id="${c.id}">${c.is_active?'Desactivar':'Activar'}</button></div>
   </article>`).join("");
@@ -193,7 +193,7 @@ $("checkout-form").addEventListener("submit",async event=>{
     if(file) imageUrl=await uploadCheckoutImage(file);
     const id=$("checkout-id").value;
     const payload={name,amount_kz:price,description:$("checkout-description").value.trim()||null,image_url:imageUrl,payment_methods:methods};
-    if(!id) payload.slug=slugify(name)+"-"+crypto.randomUUID().slice(0,8);
+    if(!id){const base=slugify(name.split(/\\s+/)[0])||"produto";let candidate=base;let suffix=2;while(checkouts.some(c=>c.slug===candidate))candidate=base+"-"+suffix++;payload.slug=candidate;}
     const query=id?supabase.from("checkouts").update(payload).eq("id",id):supabase.from("checkouts").insert(payload);
     const {error}=await query;
     if(error) throw error;
@@ -208,7 +208,7 @@ $("checkouts-list").addEventListener("click",async event=>{
   const item=checkouts.find(c=>c.id===btn.dataset.id);if(!item)return;
   const action=btn.dataset.checkoutAction;
   if(action==="edit"){openCheckoutForm(item);return;}
-  if(action==="copy"){await navigator.clipboard.writeText(location.origin+"/pagar.html?c="+item.slug);toast("Link copiado.");return;}
+  if(action==="copy"){await navigator.clipboard.writeText(location.origin+"/"+item.slug);toast("Link copiado.");return;}
   const {error}=await supabase.from("checkouts").update({is_active:!item.is_active}).eq("id",item.id);
   if(error){toast("Não foi possível alterar o estado: "+error.message);return;}
   await loadCheckouts();
