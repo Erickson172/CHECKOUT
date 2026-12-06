@@ -139,7 +139,7 @@ function openCheckoutForm(item=null) {
   $("checkout-price").value = item?.amount_kz || "";
   $("checkout-description").value = item?.description || "";
   $("checkout-image-url").value = item?.image_url || "";
-  document.querySelectorAll('input[name="checkout-method"]').forEach(el => el.checked = item ? item.payment_methods.includes(el.value) : true);
+  document.querySelectorAll('input[name="checkout-method"]').forEach(el => el.checked = item ? item.payment_methods?.[0] === el.value : el.value === "PayPay");
   $("checkout-image-file").value = "";
   $("checkout-error").textContent = "";
   $("checkout-form-wrap").classList.remove("hidden");
@@ -175,8 +175,9 @@ $("cancel-checkout-btn").addEventListener("click",()=>$("checkout-form-wrap").cl
 $("checkout-form").addEventListener("submit",async event=>{
   event.preventDefault();
   const errorEl=$("checkout-error"); errorEl.textContent="";
-  const methods=[...document.querySelectorAll('input[name="checkout-method"]:checked')].map(el=>el.value);
-  if(!methods.length){errorEl.textContent="Selecciona pelo menos um método de pagamento.";return;}
+  const selectedMethod=document.querySelector('input[name="checkout-method"]:checked')?.value;
+  if(!selectedMethod){errorEl.textContent="Selecciona um método de pagamento.";return;}
+  const methods=[selectedMethod];
   const name=$("checkout-name").value.trim();
   const price=Number($("checkout-price").value);
   if(!Number.isSafeInteger(price)||price<1){errorEl.textContent="Indica um preço válido em Kwanzas.";return;}
