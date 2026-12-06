@@ -41,7 +41,12 @@ async function loadSales() {
     toast(error.message);
     return;
   }
-  sales = data || [];
+  sales = await Promise.all((data || []).map(async sale => {
+    if (!sale.proof_url) return sale;
+    const { data: signed, error: signedError } = await supabase.storage
+      .from("payment-proofs").createSignedUrl(sale.proof_url, 3600);
+    return { ...sale, proof_signed_url: signedError ? null : signed?.signedUrl || null };
+  }));
   render();
 }
 function render() {
@@ -63,7 +68,7 @@ function render() {
   }
   $("sales-body").innerHTML = filtered.map(s => {
     const safeId = String(s.id).replace(/[^a-zA-Z0-9-]/g,"");
-    const proof = s.proof_url ? `<a href="${escapeAttr(s.proof_url)}" target="_blank" rel="noopener">Ver comprovativo</a>` : '<span class="subline">Sem comprovativo</span>';
+    const proof = s.proof_url ? (s.proof_signed_url ? `<a href="${escapeAttr(s.proof_signed_url)}" target="_blank" rel="noopener">Ver comprovativo</a>` : '<span class="subline">Comprovativo carregado</span>') : '<span class="subline">Sem comprovativo</span>';
     const actions = s.status === "pending"
       ? `<div class="row-actions"><button class="mini-btn approve" data-action="paid" data-id="${safeId}">Confirmar pago</button><button class="mini-btn" data-action="rejected" data-id="${safeId}">Rejeitar</button></div>`
       : '<span class="subline">Sem acções</span>';
