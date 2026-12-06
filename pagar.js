@@ -6,7 +6,7 @@ const slug=params.get("c") || decodeURIComponent(location.pathname.replace(/^\/+
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>new Intl.NumberFormat("pt-AO",{maximumFractionDigits:0}).format(Number(v||0))+" Kz";
 const cookie=n=>document.cookie.split("; ").find(x=>x.startsWith(n+"="))?.split("=").slice(1).join("=")||null;
-function attribution(){const u=new URLSearchParams(location.search);const data={};for(const [k,v] of u.entries())if(k.startsWith("utm_")||["fbclid","gclid","ttclid"].includes(k))data[k]=v;return data;}
+function attribution(){const u=new URLSearchParams(location.search);const data={};for(const [k,v] of u.entries())if(k.startsWith("utm_")||["src","sck","fbclid","gclid","ttclid"].includes(k))data[k]=v;return data;}
 function showError(message){root.innerHTML='<h1>Checkout indisponível</h1><p class="public-description">'+esc(message)+'</p>';}
 async function supabaseRequest(path,options={}){
  const controller=new AbortController();
