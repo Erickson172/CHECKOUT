@@ -2,7 +2,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
 const root=document.getElementById("checkout-card");
 const params=new URLSearchParams(location.search);
-const slug=params.get("c") || decodeURIComponent(location.pathname.replace(/^\\/+|\\/+$/g,""));
+const slug=params.get("c") || decodeURIComponent(location.pathname.replace(/^\/+|\/+$/g,""));
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>new Intl.NumberFormat("pt-AO",{maximumFractionDigits:0}).format(Number(v||0))+" Kz";
 const cookie=n=>document.cookie.split("; ").find(x=>x.startsWith(n+"="))?.split("=").slice(1).join("=")||null;
