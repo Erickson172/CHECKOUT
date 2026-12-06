@@ -46,8 +46,61 @@ async function loadCheckout(){
    try{
     const data=await supabaseRequest("rpc/create_public_sale",{method:"POST",body:JSON.stringify({p_slug:slug,p_customer_name:document.getElementById("customer-name").value.trim(),p_customer_phone:document.getElementById("customer-phone").value.trim(),p_payment_method:configuredMethod,p_utm_data:attribution(),p_fbp:cookie("_fbp"),p_fbc:cookie("_fbc")})});
     const paymentDetails={"PayPay":{entity:"10116",reference:"963591776"},"Unitel Money":{entity:"00930",reference:"941492716"}}[configuredMethod];
-    const instructions=paymentDetails?'<section class="payment-instructions"><h2>Dados para pagamento — '+esc(configuredMethod)+'</h2><p><strong>Entidade:</strong> '+esc(paymentDetails.entity)+'</p><p><strong>Referência:</strong> '+esc(paymentDetails.reference)+'</p><p><strong>Valor:</strong> '+money(checkout.amount_kz)+'</p></section>':'';
-    root.innerHTML='<p class="eyebrow">PEDIDO REGISTADO</p><h1>Pedido enviado com sucesso</h1><p class="public-description">Utiliza os dados abaixo para efectuar o pagamento. O teu pedido ficará pendente até à confirmação do recebimento.</p>'+instructions+'<p class="public-message">Código do pedido: '+esc(data)+'</p><p class="public-description">Guarda os dados e confirma que o valor enviado corresponde ao valor do produto.</p>';
+    const rows=paymentDetails?[
+      ["Entidade",paymentDetails.entity],
+      ["Referência",paymentDetails.reference],
+      ["Valor",money(checkout.amount_kz)]
+    ]:[];
+    root.innerHTML=`
+      <section class="success-content">
+        <h1>A sua referência foi gerada com sucesso!</h1>
+        <p class="public-description">Abaixo uma nota explicativa de como efectuar o pagamento pelo Aplicativo do Multicaixa Express, Aplicativo do seu Banco ou ATM.</p>
+        <div class="payment-instructions">
+          <h2>Dados para pagamento</h2>
+          ${rows.map(([label,value])=>'<div class="payment-data-row"><strong>'+esc(label)+'</strong><span class="payment-data-value">'+esc(value)+'</span><button type="button" class="copy-payment" data-copy="'+esc(value)+'" aria-label="Copiar '+esc(label)+'">Copiar</button></div>').join("")}
+        </div>
+        <p class="order-code"><strong>Código do pedido:</strong> <span>${esc(data)}</span><button type="button" class="copy-payment" data-copy="${esc(data)}">Copiar</button></p>
+        <p class="public-description">Guarda os dados e confirma que o valor enviado corresponde ao valor do produto.</p>
+        <div class="proof-upload-section">
+          <h2>Após efectuar o pagamento, envie aqui abaixo o comprovativo para activar a sua conta e poder validar mais Kwiks de graça sem precisar pagar completamente nada!</h2>
+          <p class="proof-label">ENVIE AQUI 👇</p>
+          <form id="proof-form" class="proof-form">
+            <label class="proof-picker" for="proof-file"><span>Carregar fotografia ou documento</span><small>JPG, PNG, WEBP ou PDF · Máximo 10 MB</small></label>
+            <input id="proof-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required>
+            <button type="submit" id="proof-submit">Enviar comprovativo</button>
+            <p class="public-message" id="proof-message" role="status"></p>
+          </form>
+        </div>
+      </section>`;
+    root.querySelectorAll("[data-copy]").forEach(button=>button.addEventListener("click",async()=>{
+      try{await navigator.clipboard.writeText(button.dataset.copy);button.textContent="Copiado";setTimeout(()=>button.textContent="Copiar",1600);}
+      catch{button.textContent="Não foi possível copiar";}
+    }));
+    document.getElementById("proof-form").addEventListener("submit",async event=>{
+      event.preventDefault();
+      const file=document.getElementById("proof-file").files[0];
+      const submit=document.getElementById("proof-submit");
+      const message=document.getElementById("proof-message");
+      if(!file)return;
+      const allowed=["image/jpeg","image/png","image/webp","application/pdf"];
+      if(!allowed.includes(file.type)){message.className="public-message error";message.textContent="Envia uma imagem JPG, PNG, WEBP ou um documento PDF.";return;}
+      if(file.size>10*1024*1024){message.className="public-message error";message.textContent="O ficheiro deve ter no máximo 10 MB.";return;}
+      submit.disabled=true;message.textContent="A enviar comprovativo…";
+      try{
+        const extension=file.type==="application/pdf"?"pdf":file.type.split("/")[1];
+        const path=String(data)+"/"+crypto.randomUUID()+"."+extension;
+        const uploadResponse=await fetch(SUPABASE_URL+"/storage/v1/object/payment-proofs/"+path,{
+          method:"POST",
+          headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,"Content-Type":file.type,"x-upsert":"false"},
+          body:file
+        });
+        if(!uploadResponse.ok){const err=await uploadResponse.json().catch(()=>({}));throw new Error(err.message||"Não foi possível carregar o ficheiro.");}
+        await supabaseRequest("rpc/attach_payment_proof",{method:"POST",body:JSON.stringify({p_sale_id:data,p_proof_path:path})});
+        message.className="public-message";message.textContent="Comprovativo enviado com sucesso! O pedido aguarda análise da SHOPPAY.";
+        document.getElementById("proof-file").disabled=true;
+        submit.textContent="Comprovativo enviado";
+      }catch(error){message.className="public-message error";message.textContent=error.message||"Falha ao enviar o comprovativo.";submit.disabled=false;}
+    });
    }catch(error){msg.className="public-message error";msg.textContent=error.name==="AbortError"?"O servidor demorou demasiado a responder. Tenta novamente.":error.message;btn.disabled=false;}
   });
  }catch(error){showError(error.name==="AbortError"?"A ligação ao servidor demorou demasiado. Actualiza a página e tenta novamente.":error.message||"Não foi possível carregar os dados do checkout.");}
