@@ -290,11 +290,25 @@ function openCheckoutForm(item=null) {
   $("checkout-description").value = item?.description || "";
   $("checkout-image-url").value = item?.image_url || "";
   $("checkout-meta-pixel").value = item?.meta_pixel_id || "";
+  $("checkout-meta-token").value = "";
+  $("checkout-meta-token-help").textContent = item ? "Token guardado no servidor, se já configurado. Deixa vazio para manter o token actual ou introduz um novo para substituir." : "O token é guardado no servidor e nunca fica visível no checkout.";
+  if (item?.id) checkMetaTokenStatus(item.id);
   document.querySelectorAll('input[name="checkout-method"]').forEach(el => el.checked = item ? item.payment_methods?.[0] === el.value : el.value === "PayPay");
   $("checkout-image-file").value = "";
   $("checkout-error").textContent = "";
   $("checkout-form-wrap").classList.remove("hidden");
   $("checkout-form-wrap").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function checkMetaTokenStatus(checkoutId) {
+  try {
+    const { data, error } = await supabase.functions.invoke("shoppay-integrations", { body: { action: "meta_token_status", checkout_id: checkoutId } });
+    if (!error && data?.configured) $("checkout-meta-token-help").textContent = "Token da Meta configurado e guardado no servidor. Deixa vazio para manter ou introduz um novo para substituir.";
+  } catch (_) {}
+}
+async function saveMetaToken(checkoutId, token) {
+  if (!token) return;
+  const { data, error } = await supabase.functions.invoke("shoppay-integrations", { body: { action: "save_meta_token", checkout_id: checkoutId, token } });
+  if (error || !data?.success) throw new Error(data?.error || error?.message || "Não foi possível guardar o token da Meta no servidor.");
 }
 async function loadCheckouts() {
   const {data,error}=await supabase.from("checkouts").select("*").order("created_at",{ascending:false});
@@ -342,9 +356,17 @@ $("checkout-form").addEventListener("submit",async event=>{
     if(pixelId && !/^\d{5,30}$/.test(pixelId)) throw new Error("O Meta Pixel ID deve conter apenas números.");
     const payload={name,amount_kz:price,description:$("checkout-description").value.trim()||null,image_url:imageUrl,payment_methods:methods,meta_pixel_id:pixelId||null};
     const base=slugify(name.split(/\s+/)[0])||"produto";let candidate=base;let suffix=2;while(checkouts.some(c=>c.slug===candidate&&c.id!==id))candidate=base+"-"+suffix++;payload.slug=candidate;
-    const query=id?supabase.from("checkouts").update(payload).eq("id",id):supabase.from("checkouts").insert(payload);
-    const {error}=await query;
-    if(error) throw error;
+    let savedCheckoutId = id;
+    if (id) {
+      const {error}=await supabase.from("checkouts").update(payload).eq("id",id);
+      if(error) throw error;
+    } else {
+      const {data,error}=await supabase.from("checkouts").insert(payload).select("id").single();
+      if(error) throw error;
+      savedCheckoutId = data.id;
+    }
+    const metaToken = $("checkout-meta-token").value.trim();
+    if (metaToken) await saveMetaToken(savedCheckoutId, metaToken);
     toast(id?"Checkout actualizado.":"Checkout criado.");
     $("checkout-form-wrap").classList.add("hidden");
     await loadCheckouts();
