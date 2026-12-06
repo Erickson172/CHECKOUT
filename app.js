@@ -144,6 +144,7 @@ function openCheckoutForm(item=null) {
   $("checkout-price").value = item?.amount_kz || "";
   $("checkout-description").value = item?.description || "";
   $("checkout-image-url").value = item?.image_url || "";
+  $("checkout-meta-pixel").value = item?.meta_pixel_id || "";
   document.querySelectorAll('input[name="checkout-method"]').forEach(el => el.checked = item ? item.payment_methods?.[0] === el.value : el.value === "PayPay");
   $("checkout-image-file").value = "";
   $("checkout-error").textContent = "";
@@ -192,7 +193,9 @@ $("checkout-form").addEventListener("submit",async event=>{
     let imageUrl=$("checkout-image-url").value.trim()||null;
     if(file) imageUrl=await uploadCheckoutImage(file);
     const id=$("checkout-id").value;
-    const payload={name,amount_kz:price,description:$("checkout-description").value.trim()||null,image_url:imageUrl,payment_methods:methods};
+    const pixelId=$("checkout-meta-pixel").value.trim();
+    if(pixelId && !/^\\d{5,30}$/.test(pixelId)) throw new Error("O Meta Pixel ID deve conter apenas números.");
+    const payload={name,amount_kz:price,description:$("checkout-description").value.trim()||null,image_url:imageUrl,payment_methods:methods,meta_pixel_id:pixelId||null};
     const base=slugify(name.split(/\s+/)[0])||"produto";let candidate=base;let suffix=2;while(checkouts.some(c=>c.slug===candidate&&c.id!==id))candidate=base+"-"+suffix++;payload.slug=candidate;
     const query=id?supabase.from("checkouts").update(payload).eq("id",id):supabase.from("checkouts").insert(payload);
     const {error}=await query;
