@@ -29,6 +29,27 @@
 .payment-instructions{margin:20px 0;padding:16px;border:1px solid #dedede;background:#fff}
 .payment-instructions h2{font-size:14px;margin:0 0 12px;color:#171717}
 .payment-instructions p{font-size:13px;color:#555;margin:8px 0}
+.success-content h1{font-size:23px;line-height:1.3;margin:0 0 10px}
+.payment-instructions{margin:20px 0;padding:16px;border:1px solid #dedede;background:#fff}
+.payment-instructions h2{font-size:14px;margin:0 0 12px;color:#171717}
+.payment-data-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #eee;font-size:13px}
+.payment-data-row strong{font-weight:600;color:#555}
+.payment-data-value{font-weight:800;color:#171717;text-align:right;overflow-wrap:anywhere}
+.copy-payment{border:1px solid #d5d5d5;background:#fff;padding:7px 10px;font-size:11px;cursor:pointer;color:#222}
+.order-code{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;margin:18px 0}
+.order-code span{overflow-wrap:anywhere}
+.proof-upload-section{margin-top:24px}
+.proof-upload-section h2{font-size:15px;line-height:1.55;margin:0 0 16px}
+.proof-label{font-size:14px;font-weight:800;margin:0 0 10px}
+.proof-form{display:grid;gap:10px}
+.proof-picker{display:grid;gap:5px;border:1px dashed #aeb7c4;padding:18px 14px;text-align:center;cursor:pointer;color:#222}
+.proof-picker span{font-size:13px;font-weight:700}
+.proof-picker small{font-size:11px;color:#777}
+.proof-form input[type=file]{font-size:12px;width:100%}
+.proof-form button{height:46px;background:#16a34a;color:white;border:0;font-size:13px;font-weight:700;cursor:pointer}
+.proof-form button:disabled{opacity:.6;cursor:wait}
+@media(max-width:480px){.payment-data-row{grid-template-columns:1fr auto;gap:8px}.payment-data-row strong{grid-column:1}.payment-data-value{grid-column:1;grid-row:2;text-align:left}.payment-data-row .copy-payment{grid-column:2;grid-row:1/3}}
+
 .payment-instructions strong{color:#171717}
 .public-footer{text-align:center;color:#aaa;font-size:10px;margin:28px 0 15px}
 @media(max-width:480px){.public-wrap{width:calc(100% - 32px);margin:28px auto}.public-image{width:88px;height:88px;flex-basis:88px}.product-head{gap:13px}.public-card h1{font-size:17px}.public-price{font-size:19px}}
