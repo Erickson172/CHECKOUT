@@ -194,7 +194,7 @@ $("checkout-form").addEventListener("submit",async event=>{
     if(file) imageUrl=await uploadCheckoutImage(file);
     const id=$("checkout-id").value;
     const pixelId=$("checkout-meta-pixel").value.trim();
-    if(pixelId && !/^\\d{5,30}$/.test(pixelId)) throw new Error("O Meta Pixel ID deve conter apenas números.");
+    if(pixelId && !/^\d{5,30}$/.test(pixelId)) throw new Error("O Meta Pixel ID deve conter apenas números.");
     const payload={name,amount_kz:price,description:$("checkout-description").value.trim()||null,image_url:imageUrl,payment_methods:methods,meta_pixel_id:pixelId||null};
     const base=slugify(name.split(/\s+/)[0])||"produto";let candidate=base;let suffix=2;while(checkouts.some(c=>c.slug===candidate&&c.id!==id))candidate=base+"-"+suffix++;payload.slug=candidate;
     const query=id?supabase.from("checkouts").update(payload).eq("id",id):supabase.from("checkouts").insert(payload);
