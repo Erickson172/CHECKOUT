@@ -22,12 +22,18 @@ async function supabaseRequest(path,options={}){
 async function loadCheckout(){
  if(!slug){showError("O link do checkout é inválido.");return;}
  try{
-  const query="checkouts?select=name,description,amount_kz,image_url,payment_methods&slug=eq."+encodeURIComponent(slug)+"&is_active=eq.true&limit=1";
+  const query="checkouts?select=name,description,amount_kz,image_url,payment_methods,meta_pixel_id&slug=eq."+encodeURIComponent(slug)+"&is_active=eq.true&limit=1";
   const rows=await supabaseRequest(query);
   const checkout=rows?.[0];
   if(!checkout){showError("Este checkout não existe ou está temporariamente inactivo.");return;}
   const configuredMethod=checkout.payment_methods?.[0];
   if(!configuredMethod){showError("Este checkout ainda não tem um método de pagamento configurado.");return;}
+  if(checkout.meta_pixel_id && /^\\d{5,30}$/.test(checkout.meta_pixel_id)){
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+    window.fbq("init",checkout.meta_pixel_id);
+    window.fbq("track","PageView");
+    window.fbq("track","InitiateCheckout");
+  }
   root.innerHTML=`
   <div class="product-head">
   ${checkout.image_url?'<img class="public-image" src="'+esc(checkout.image_url)+'" alt="'+esc(checkout.name)+'">':''}
