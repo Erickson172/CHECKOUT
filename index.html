@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <title>Checkout — Gestão de pagamentos</title>
+  <title>SHOPPAY - Adm</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <main id="app">
     <section class="login-wrap" id="login-view">
       <div class="login-card">
-        <div class="brand-mark">C</div>
+        <div class="login-brand"><img class="brand-logo" src="./logo.svg" alt="SHOPPAY"></div>
         <p class="eyebrow">PAINEL ADMINISTRATIVO</p>
         <h1>Gestão de pagamentos</h1>
         <p class="muted">Acede para consultar e confirmar pagamentos recebidos.</p>
@@ -29,27 +29,44 @@
 
     <section id="dashboard-view" class="hidden">
       <aside class="sidebar">
-        <div class="side-brand"><span class="brand-mark small">C</span><span>CHECKOUT<small>ADMIN</small></span></div>
+        <div class="side-brand"><img class="brand-logo" src="./logo.svg" alt="SHOPPAY"><span>SHOPPAY<small>ADM</small></span></div>
         <nav><a class="nav-item active" href="#overview" data-view="overview">▦ <span>Visão geral</span></a><a class="nav-item" href="#checkouts" data-view="checkouts">▣ <span>Checkouts</span></a><a class="nav-item" href="#integrations" data-view="integrations">⚙ <span>Integrações</span></a><a class="nav-item" href="#sales" data-view="sales">▤ <span>Vendas</span></a></nav>
         <div class="side-bottom"><span class="status-dot"></span> Sistema ligado <button id="logout-btn" class="logout-btn">Terminar sessão</button></div>
       </aside>
 
       <div class="main-area">
         <header class="topbar">
-          <div><p class="eyebrow">PAINEL DE CONTROLO</p><h1 id="page-title">Visão geral</h1></div>
-          <div class="admin-chip"><span class="avatar">A</span><span id="admin-email">Administrador</span></div>
+          <div class="welcome-heading"><p class="eyebrow">PAINEL DO EMPREENDEDOR</p><h1>Olá, Erickson Savungo</h1><p id="dashboard-date" class="dashboard-date">Aqui está o resumo da sua conta</p></div>
         </header>
 
-        <section class="page-view" id="overview"><section class="notice"><span class="notice-icon">i</span><div><strong>Confirmação manual activa</strong><p>Um pedido só passa a “Pago” depois de confirmares o recebimento no extrato PayPay ou Unitel Money. Comprovativos e códigos enviados pelo cliente não confirmam o pagamento automaticamente.</p></div></section>
+        <section class="page-view" id="overview">
+          <div class="overview-title"><h2 id="page-title">Painel de desempenho</h2></div>
+          <section class="motivation-note"><span class="motivation-mark">✦</span><p>Se não venderes hoje, não vais comer!</p></section>
+          <section class="stats-grid performance-grid" aria-label="Painel de desempenho">
+            <article class="stat-card"><span class="stat-label">Vendas Hoje</span><strong id="stat-today">0,00 Kz</strong><span class="stat-foot">Receita de hoje</span></article>
+            <article class="stat-card"><span class="stat-label">Saldo disponível pra Saque</span><strong id="stat-balance">0,00 Kz</strong><span class="stat-foot">Vendas confirmadas</span></article>
+            <article class="stat-card"><span class="stat-label">Vendas no período</span><strong id="stat-period-sales">0</strong><span class="stat-foot">Últimos 7 dias</span></article>
+            <article class="stat-card"><span class="stat-label">Ticket médio</span><strong id="stat-average">0,00 Kz</strong><span class="stat-foot">Receita ÷ vendas pagas</span></article>
+            <article class="stat-card"><span class="stat-label">Vendas totais</span><strong id="stat-total">0</strong><span class="stat-foot">Todos os pedidos registados</span></article>
+            <article class="stat-card"><span class="stat-label">Vendas Pendentes</span><strong id="stat-pending">0</strong><span class="stat-foot">Aguardam verificação</span></article>
+          </section>
+          <section class="revenue-panel">
+            <div class="revenue-head"><div><p class="eyebrow">RECEITA NO PERÍODO</p><h3 id="chart-total">0,00 Kz</h3><strong id="chart-usd">$0.00</strong><p id="chart-caption">Últimos 7 dias · 0 vendas</p></div>
+              <div class="chart-periods" role="group" aria-label="Período do gráfico">
+                <button class="period-btn active" data-period="7">7D</button><button class="period-btn" data-period="14">14D</button><button class="period-btn" data-period="30">30D</button><button class="period-btn" data-period="90">90D</button><button class="period-btn" data-period="all">Total</button>
+              </div>
+            </div>
+            <div class="chart-wrap"><div class="chart-y-labels" id="chart-y-labels"></div><svg id="revenue-chart" viewBox="0 0 900 270" preserveAspectRatio="none" role="img" aria-label="Gráfico da receita confirmada por dia"></svg><div class="chart-x-labels" id="chart-x-labels"></div></div>
+          </section>
+        </section>
 
-        <section class="stats-grid" aria-label="Resumo das vendas">
-          <article class="stat-card"><span class="stat-label">Vendas totais</span><strong id="stat-total">—</strong><span class="stat-foot">Todos os pedidos registados</span></article>
-          <article class="stat-card"><span class="stat-label">Pendentes</span><strong id="stat-pending">—</strong><span class="stat-foot">Aguardam verificação</span></article>
-          <article class="stat-card"><span class="stat-label">Pagas</span><strong id="stat-paid">—</strong><span class="stat-foot">Recebimento confirmado</span></article>
-          <article class="stat-card"><span class="stat-label">Faturamento confirmado</span><strong id="stat-revenue">—</strong><span class="stat-foot">Soma das vendas pagas</span></article>
-        </section></section>
+        <section class="panel page-view hidden" id="checkouts">
+          <div class="panel-head"><div><p class="eyebrow">PRODUTOS E SERVIÇOS</p><h2>Os meus checkouts</h2></div><button id="new-checkout-btn" class="btn btn-primary">+ Criar checkout</button></div>
+          <div id="checkout-form-wrap" class="checkout-form-wrap hidden"><form id="checkout-form" class="checkout-form"><h3 id="checkout-form-title">Novo checkout</h3><input type="hidden" id="checkout-id"><label for="checkout-name">Nome do produto/serviço</label><input id="checkout-name" required maxlength="120" placeholder="Ex.: Curso de Marketing Digital"><label for="checkout-price">Preço fixo (Kz)</label><input id="checkout-price" type="number" min="1" step="1" required placeholder="Ex.: 5000"><label for="checkout-description">Descrição</label><textarea id="checkout-description" rows="3" maxlength="1000" placeholder="Descreve brevemente o produto ou serviço"></textarea><label for="checkout-image-file">Carregar imagem do dispositivo (telemóvel ou computador)</label><input id="checkout-image-file" type="file" accept="image/png,image/jpeg,image/webp"><label for="checkout-image-url">Ou inserir link da imagem</label><input id="checkout-image-url" type="url" placeholder="https://exemplo.com/imagem.jpg"><label for="checkout-meta-pixel">Meta Pixel ID deste checkout</label><input id="checkout-meta-pixel" inputmode="numeric" maxlength="30" placeholder="Ex.: 123456789012345"><small class="muted">O ID é público e identifica o Pixel que acompanha este produto.</small><div class="check-methods"><span>Método de pagamento deste checkout</span><label><input type="radio" name="checkout-method" value="PayPay" checked required> PayPay</label><label><input type="radio" name="checkout-method" value="Unitel Money" required> Unitel Money</label></div><div class="form-actions"><button class="btn btn-primary" type="submit">Guardar checkout</button><button class="btn btn-light" type="button" id="cancel-checkout-btn">Cancelar</button></div><p class="form-error" id="checkout-error" role="alert"></p></form></div>
+          <div id="checkouts-list" class="checkout-list"><p class="empty">A carregar checkouts…</p></div>
+        </section>
 
-        <section class="panel page-view hidden" id="checkouts">\n          <div class="panel-head"><div><p class="eyebrow">PRODUTOS E SERVIÇOS</p><h2>Os meus checkouts</h2></div><button id="new-checkout-btn" class="btn btn-primary">+ Criar checkout</button></div>\n          <div id="checkout-form-wrap" class="checkout-form-wrap hidden"><form id="checkout-form" class="checkout-form"><h3 id="checkout-form-title">Novo checkout</h3><input type="hidden" id="checkout-id"><label for="checkout-name">Nome do produto/serviço</label><input id="checkout-name" required maxlength="120" placeholder="Ex.: Curso de Marketing Digital"><label for="checkout-price">Preço fixo (Kz)</label><input id="checkout-price" type="number" min="1" step="1" required placeholder="Ex.: 5000"><label for="checkout-description">Descrição</label><textarea id="checkout-description" rows="3" maxlength="1000" placeholder="Descreve brevemente o produto ou serviço"></textarea><label for="checkout-image-file">Carregar imagem do dispositivo (telemóvel ou computador)</label><input id="checkout-image-file" type="file" accept="image/png,image/jpeg,image/webp"><label for="checkout-image-url">Ou inserir link da imagem</label><input id="checkout-image-url" type="url" placeholder="https://exemplo.com/imagem.jpg"><label for="checkout-meta-pixel">Meta Pixel ID deste checkout</label><input id="checkout-meta-pixel" inputmode="numeric" maxlength="30" placeholder="Ex.: 123456789012345"><small class="muted">O ID é público e identifica o Pixel que acompanha este produto.</small><div class="check-methods"><span>Método de pagamento deste checkout</span><label><input type="radio" name="checkout-method" value="PayPay" checked required> PayPay</label><label><input type="radio" name="checkout-method" value="Unitel Money" required> Unitel Money</label></div><div class="form-actions"><button class="btn btn-primary" type="submit">Guardar checkout</button><button class="btn btn-light" type="button" id="cancel-checkout-btn">Cancelar</button></div><p class="form-error" id="checkout-error" role="alert"></p></form></div>\n          <div id="checkouts-list" class="checkout-list"><p class="empty">A carregar checkouts…</p></div>\n        </section>\n\n        <section class="panel page-view hidden" id="integrations">
+        <section class="panel page-view hidden" id="integrations">
           <div class="panel-head"><div><p class="eyebrow">CONFIGURAÇÕES</p><h2>Integrações</h2></div></div>
           <div class="integration-content">
             <div class="integration-card">
