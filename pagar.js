@@ -21,13 +21,12 @@ else{
  <div class="product-head">
  ${checkout.image_url?'<img class="public-image" src="'+esc(checkout.image_url)+'" alt="'+esc(checkout.name)+'">':''}
  <div class="product-copy"><h1>${esc(checkout.name)}</h1>
- ${checkout.description?'<p class="public-description">'+esc(checkout.description)+'</p>':''}
- <div class="public-price">${money(checkout.amount_kz)}</div></div>
+ <div class="public-price">${money(checkout.amount_kz)}</div>
+ ${checkout.description?'<p class="public-description">'+esc(checkout.description)+'</p>':''}</div>
  </div>
  <form class="public-form" id="order-form">
- <label for="customer-name">Nome completo</label><input id="customer-name" required minlength="2" maxlength="120" autocomplete="name" placeholder="Introduza o seu nome">
- <label for="customer-phone">Número de telefone</label><input id="customer-phone" required minlength="6" maxlength="40" autocomplete="tel" placeholder="Introduza o seu número">
- <label for="payment-method">Método de pagamento</label>
+ <input id="customer-name" required minlength="2" maxlength="120" autocomplete="name" aria-label="Nome">
+ <input id="customer-phone" required minlength="6" maxlength="40" autocomplete="tel" aria-label="Número">
  <div class="payment-select-wrap"><select id="payment-method" required><option value="${esc(configuredMethod)}">Pagamento por referência</option></select></div>
  <button type="submit"><span>Confirmar e pagar</span><span>${money(checkout.amount_kz)}</span></button><p class="public-message" id="form-message" role="status"></p></form>`;
  document.getElementById("order-form").addEventListener("submit",async e=>{
