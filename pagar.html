@@ -18,9 +18,10 @@
 .public-form label{font-size:11px;font-weight:500;color:#555;margin-top:5px}
 .public-form input,.public-form select{height:46px;border:1px solid #d5d5d5;border-radius:0;padding:0 12px;background:#fff;color:#171717;font-size:13px;width:100%;outline:none}
 .public-form input:focus,.public-form select:focus{border-color:#777}
-.payment-select-wrap{position:relative}
-.payment-select-wrap:after{content:"";position:absolute;right:14px;top:17px;width:8px;height:8px;border-right:1px solid #555;border-bottom:1px solid #555;transform:rotate(45deg);pointer-events:none}
-.public-form select{appearance:none;background:#fff;padding-right:38px}
+.payment-option{height:46px;width:100%;display:flex;align-items:center;gap:11px;padding:0 12px;border:1px solid #2563eb;background:#fff;color:#171717;cursor:pointer}
+.payment-option input{appearance:none;width:16px;height:16px;flex:0 0 16px;margin:0;border:1.5px solid #2563eb;border-radius:50%;display:grid;place-content:center;padding:0}
+.payment-option input:checked:before{content:"";width:8px;height:8px;border-radius:50%;background:#2563eb}
+.payment-option-text{font-size:13px;font-weight:500}
 .public-form button{height:49px;display:flex;align-items:center;justify-content:space-between;padding:0 15px;background:#16a34a;color:#fff;border:0;border-radius:0;font-size:14px;font-weight:700;cursor:pointer;margin-top:12px}
 .public-form button:disabled{opacity:.65;cursor:wait}
 .public-message{font-size:12px;line-height:1.5;margin-top:10px;color:#526078}
