@@ -32,6 +32,7 @@ function showDashboard(user) {
   $("admin-email").textContent = user.email || "Administrador";
   loadSales();
   loadCheckouts();
+  loadIntegrations();
 }
 async function loadSales() {
   $("sales-body").innerHTML = '<tr><td colspan="7" class="empty">A carregar vendas…</td></tr>';
@@ -129,6 +130,44 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.includes("COLOCA_") || S
   if (data.session) showDashboard(data.session.user); else showLogin();
   supabase.auth.onAuthStateChange((_event, session) => { if (session) showDashboard(session.user); else showLogin(); });
 }
+
+// Configuração da taxa manual utilizada pela integração UTMify
+async function loadIntegrations() {
+  const message = $("utmify-rate-message");
+  const { data, error } = await supabase.from("utmify_settings").select("usd_to_kz").eq("id", true).maybeSingle();
+  if (error) {
+    message.textContent = "Não foi possível carregar. Executa o ficheiro supabase/utmify-settings.sql no Supabase.";
+    return;
+  }
+  if (data) $("usd-to-kz").value = Number(data.usd_to_kz);
+}
+$("utmify-rate-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const input = $("usd-to-kz");
+  const message = $("utmify-rate-message");
+  const rate = Number(input.value);
+  if (!Number.isFinite(rate) || rate <= 0) {
+    message.textContent = "Introduz uma taxa válida, superior a zero.";
+    return;
+  }
+  const button = $("utmify-rate-form").querySelector('button[type="submit"]');
+  button.disabled = true;
+  message.textContent = "A guardar…";
+  const { data: userData } = await supabase.auth.getUser();
+  const { error } = await supabase.from("utmify_settings").upsert({
+    id: true,
+    usd_to_kz: rate,
+    updated_by: userData.user.id,
+    updated_at: new Date().toISOString()
+  }, { onConflict: "id" });
+  if (error) {
+    message.textContent = "Não foi possível guardar a taxa. Confirma se executaste o SQL de integrações.";
+  } else {
+    message.textContent = "Taxa guardada com sucesso.";
+    toast("Taxa USD/Kz actualizada.");
+  }
+  button.disabled = false;
+});
 
 // Gestão de checkouts
 var checkouts = [];
