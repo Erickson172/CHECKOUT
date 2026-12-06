@@ -193,7 +193,7 @@ $("checkout-form").addEventListener("submit",async event=>{
     if(file) imageUrl=await uploadCheckoutImage(file);
     const id=$("checkout-id").value;
     const payload={name,amount_kz:price,description:$("checkout-description").value.trim()||null,image_url:imageUrl,payment_methods:methods};
-    if(!id){const base=slugify(name.split(/\s+/)[0])||"produto";let candidate=base;let suffix=2;while(checkouts.some(c=>c.slug===candidate))candidate=base+"-"+suffix++;payload.slug=candidate;}
+    const base=slugify(name.split(/\s+/)[0])||"produto";let candidate=base;let suffix=2;while(checkouts.some(c=>c.slug===candidate&&c.id!==id))candidate=base+"-"+suffix++;payload.slug=candidate;
     const query=id?supabase.from("checkouts").update(payload).eq("id",id):supabase.from("checkouts").insert(payload);
     const {error}=await query;
     if(error) throw error;
