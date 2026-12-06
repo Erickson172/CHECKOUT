@@ -36,11 +36,40 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Acesso reservado ao administrador." }, 403);
   }
 
-  let body: { action?: string; token?: string };
+  let body: { action?: string; token?: string; checkout_id?: string };
   try {
     body = await req.json();
   } catch {
     return json({ error: "Pedido inválido." }, 400);
+  }
+
+
+  if (body.action === "meta_token_status" || body.action === "save_meta_token") {
+    const checkoutId = typeof body.checkout_id === "string" ? body.checkout_id.trim() : "";
+    if (!/^[0-9a-f-]{36}$/i.test(checkoutId)) return json({ error: "Checkout inválido." }, 400);
+    const { data: checkout, error: checkoutError } = await admin
+      .from("checkouts").select("id").eq("id", checkoutId).maybeSingle();
+    if (checkoutError || !checkout) return json({ error: "Checkout não encontrado." }, 404);
+
+    const secretKey = "meta_capi_token_" + checkoutId;
+    if (body.action === "meta_token_status") {
+      const { data, error } = await admin.from("integration_secrets")
+        .select("secret_key").eq("secret_key", secretKey).maybeSingle();
+      if (error) return json({ error: "Não foi possível consultar o token da Meta." }, 500);
+      return json({ configured: Boolean(data) });
+    }
+
+    const token = typeof body.token === "string" ? body.token.trim() : "";
+    if (token.length < 10 || token.length > 4000) {
+      return json({ error: "O token da Meta parece inválido. Verifica e tenta novamente." }, 400);
+    }
+    const { error } = await admin.from("integration_secrets").upsert({
+      secret_key: secretKey,
+      secret_value: token,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "secret_key" });
+    if (error) return json({ error: "Não foi possível guardar o token da Meta no servidor." }, 500);
+    return json({ success: true, configured: true });
   }
 
   if (body.action === "utmify_status") {
