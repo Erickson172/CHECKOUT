@@ -14,19 +14,25 @@ else{
  const {data:checkout,error}=await supabase.from("checkouts").select("name,description,amount_kz,image_url,payment_methods").eq("slug",slug).eq("is_active",true).maybeSingle();
  if(error||!checkout){showError("Este checkout não existe ou está temporariamente inactivo.");}
  else{
+ const configuredMethod=checkout.payment_methods?.[0];
+ if(!configuredMethod){showError("Este checkout ainda não tem um método de pagamento configurado.");}
+ else {
  root.innerHTML=`
+ <div class="product-head">
  ${checkout.image_url?'<img class="public-image" src="'+esc(checkout.image_url)+'" alt="'+esc(checkout.name)+'">':''}
- <p class="eyebrow">PAGAMENTO SEGURO</p><h1>${esc(checkout.name)}</h1>
- ${checkout.description?'<p class="public-description">'+esc(checkout.description)+'</p>':''}
- <div class="public-price">${money(checkout.amount_kz)}</div>
+ <div class="product-copy"><h1>${esc(checkout.name)}</h1>
+ ${checkout.description?'<p class="public-description">${esc(checkout.description)}</p>':''}
+ <div class="public-price">${money(checkout.amount_kz)}</div></div>
+ </div>
  <form class="public-form" id="order-form">
- <label for="customer-name">Seu nome completo</label><input id="customer-name" required minlength="2" maxlength="120" autocomplete="name" placeholder="Introduz o teu nome">
- <label for="customer-phone">Seu número</label><input id="customer-phone" required minlength="6" maxlength="40" autocomplete="tel" placeholder="Introduz o teu número">
- <label for="payment-method">Método de pagamento</label><select id="payment-method" required>${checkout.payment_methods.map(m=>'<option value="'+esc(m)+'">'+esc(m)+'</option>').join("")}</select>
- <button type="submit">Continuar para pagamento</button><p class="public-message" id="form-message" role="status"></p></form>`;
- document.getElementById("order-form").addEventListener("submit",async e=>{
+ <label for="customer-name">Nome completo</label><input id="customer-name" required minlength="2" maxlength="120" autocomplete="name" placeholder="Introduza o seu nome">
+ <label for="customer-phone">Número de telefone</label><input id="customer-phone" required minlength="6" maxlength="40" autocomplete="tel" placeholder="Introduza o seu número">
+ <label for="payment-method">Método de pagamento</label>
+ <div class="payment-select-wrap"><select id="payment-method" required><option value="${esc(configuredMethod)}">Pagamento por referência</option></select></div>
+ <button type="submit"><span>Confirmar e pagar</span><span>${money(checkout.amount_kz)}</span></button><p class="public-message" id="form-message" role="status"></p></form>`;
+ document.getElementById("order-form") document.getElementById("order-form").addEventListener("submit",async e=>{
  e.preventDefault();const btn=e.currentTarget.querySelector("button");const msg=document.getElementById("form-message");btn.disabled=true;msg.textContent="A registar o teu pedido…";
- const paymentMethod=document.getElementById("payment-method").value;
+ const paymentMethod=configuredMethod;
  const {data,error}=await supabase.rpc("create_public_sale",{p_slug:slug,p_customer_name:document.getElementById("customer-name").value.trim(),p_customer_phone:document.getElementById("customer-phone").value.trim(),p_payment_method:paymentMethod,p_utm_data:attribution(),p_fbp:cookie("_fbp"),p_fbc:cookie("_fbc")});
  if(error){msg.className="public-message error";msg.textContent=error.message||"Não foi possível registar o pedido.";btn.disabled=false;return;}
  const paymentDetails={
