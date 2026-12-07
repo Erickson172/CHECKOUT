@@ -51,7 +51,7 @@ async function loadCheckout(){
    e.preventDefault();const btn=e.currentTarget.querySelector("button");const msg=document.getElementById("form-message");btn.disabled=true;msg.textContent="A registar o teu pedido…";
    try{
     const data=await supabaseRequest("rpc/create_public_sale",{method:"POST",body:JSON.stringify({p_slug:slug,p_customer_name:document.getElementById("customer-name").value.trim(),p_customer_phone:document.getElementById("customer-phone").value.trim(),p_payment_method:configuredMethod,p_utm_data:attribution(),p_fbp:cookie("_fbp"),p_fbc:cookie("_fbc")})});
-    const paymentDetails={"PayPay":{entity:"10116",reference:"963591776"},"Unitel Money":{entity:"00930",reference:"941492716"}}[configuredMethod];
+    const paymentDetails={"PayPay":{entity:"10116",reference:"963591776"},"Unitel Money":{entity:"00930",reference:"931195092"}}[configuredMethod];
     const rows=paymentDetails?[
       ["Entidade",paymentDetails.entity],
       ["Referência",paymentDetails.reference],
