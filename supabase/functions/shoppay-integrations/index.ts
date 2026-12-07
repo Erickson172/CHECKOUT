@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
       secret_value: token,
       updated_at: new Date().toISOString(),
     }, { onConflict: "secret_key" });
-    if (error) return json({ error: "Não foi possível guardar o token da Meta no servidor." }, 500);
+    if (error) return json({ success: false, error: "Não foi possível guardar o token da Meta no servidor.", detail: error.message, code: error.code || null }, 200);
     return json({ success: true, configured: true });
   }
 
