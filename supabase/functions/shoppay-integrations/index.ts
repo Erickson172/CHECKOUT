@@ -17,7 +17,20 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Método não permitido." }, 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  let serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+
+  // Supabase new API keys are exposed as a JSON object; "default" is the
+  // default secret key and replaces the deprecated service_role key.
+  if (secretKeysRaw) {
+    try {
+      const secretKeys = JSON.parse(secretKeysRaw) as Record<string, string>;
+      serviceRoleKey = secretKeys["default"] || serviceRoleKey;
+    } catch {
+      return json({ error: "Não foi possível ler as chaves secretas do Supabase." }, 500);
+    }
+  }
+
   if (!supabaseUrl || !serviceRoleKey) {
     return json({ error: "Configuração interna do servidor incompleta." }, 500);
   }
