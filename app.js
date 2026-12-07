@@ -346,7 +346,7 @@ async function checkMetaTokenStatus(checkoutId) {
 async function saveMetaToken(checkoutId, token) {
   if (!token) return;
   const { data, error } = await supabase.functions.invoke("shoppay-integrations", { body: { action: "save_meta_token", checkout_id: checkoutId, token } });
-  if (error || !data?.success) throw new Error(data?.error || error?.message || "Não foi possível guardar o token da Meta no servidor.");
+  if (error || !data?.success) throw new Error([data?.error, data?.detail, error?.message].filter(Boolean).join(" — ") || "Não foi possível guardar o token da Meta no servidor.");
 }
 async function loadCheckouts() {
   const {data,error}=await supabase.from("checkouts").select("*").order("created_at",{ascending:false});
