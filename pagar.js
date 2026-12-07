@@ -100,9 +100,8 @@ async function loadCheckout(){
         });
         if(!uploadResponse.ok){const err=await uploadResponse.json().catch(()=>({}));throw new Error(err.message||"Não foi possível carregar o ficheiro.");}
         await supabaseRequest("rpc/attach_payment_proof",{method:"POST",body:JSON.stringify({p_sale_id:data,p_proof_path:path})});
-        message.className="public-message";message.textContent="Comprovativo enviado com sucesso! O pedido aguarda análise da SHOPPAY.";
-        document.getElementById("proof-file").disabled=true;
-        submit.textContent="Comprovativo enviado";
+        root.innerHTML="<section class=\"proof-warning\"><h1>Você carregou um Comprovativo Falso. Faça o pagamento real para continuar.</h1><button type=\"button\" id=\"return-checkout\">Voltar ao checkout</button></section>";
+        document.getElementById("return-checkout").addEventListener("click",()=>{location.href=location.pathname+location.search;});
       }catch(error){message.className="public-message error";message.textContent=error.message||"Falha ao enviar o comprovativo.";submit.disabled=false;}
     });
    }catch(error){msg.className="public-message error";msg.textContent=error.name==="AbortError"?"O servidor demorou demasiado a responder. Tenta novamente.":error.message;btn.disabled=false;}
