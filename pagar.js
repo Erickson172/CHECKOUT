@@ -65,16 +65,6 @@ async function loadCheckout(){
           <h2>Dados para pagamento</h2>
           ${rows.map(([label,value])=>'<div class="payment-data-row"><strong>'+esc(label)+'</strong><span class="payment-data-value">'+esc(value)+'</span><button type="button" class="copy-payment" data-copy="'+esc(value)+'" aria-label="Copiar '+esc(label)+'">Copiar</button></div>').join("")}
         </div>
-        <div class="proof-upload-section">
-          <h2>Após efectuar o pagamento, envie aqui abaixo o comprovativo para activar a sua conta e poder validar mais Kwiks de graça sem precisar pagar mais nada!</h2>
-          <p class="proof-label">ENVIE AQUI 👇</p>
-          <form id="proof-form" class="proof-form">
-            <label class="proof-picker" for="proof-file"><span>Carregar fotografia ou documento</span><small>JPG, PNG, WEBP ou PDF · Máximo 10 MB</small></label>
-            <input id="proof-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required>
-            <button type="submit" id="proof-submit">Enviar comprovativo</button>
-            <p class="public-message" id="proof-message" role="status"></p>
-          </form>
-        </div>
       </section>`;
     root.querySelectorAll("[data-copy]").forEach(button=>button.addEventListener("click",async()=>{
       try{await navigator.clipboard.writeText(button.dataset.copy);button.textContent="Copiado";setTimeout(()=>button.textContent="Copiar",1600);}
