@@ -422,7 +422,7 @@ $("checkout-form").addEventListener("submit",async event=>{
       const { data: tokenData, error: tokenError } = await supabase.functions.invoke("shoppay-integrations", {
         body: { action: "save_meta_token", checkout_id: savedCheckoutId, token: metaToken }
       });
-      if (tokenError || !tokenData?.success) { const detail = tokenData?.detail || tokenError?.message || tokenData?.error || "Erro sem detalhe devolvido pelo servidor."; throw new Error("Falha ao guardar o token da Meta: " + detail); }
+      if (tokenError || !tokenData?.success) { const detail = await edgeFunctionErrorMessage(tokenError, tokenData); throw new Error("Falha ao guardar o token da Meta: " + detail); }
     }
     toast(id?"Checkout actualizado.":"Checkout criado.");
     $("checkout-form-wrap").classList.add("hidden");
