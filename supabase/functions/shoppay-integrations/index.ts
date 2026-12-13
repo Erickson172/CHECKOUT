@@ -130,11 +130,14 @@ Deno.serve(async (req: Request) => {
 
     const { data: sale, error: saleError } = await admin
       .from("sales")
-      .select("id, customer_name, customer_phone, amount_kz, payment_method, status, utm_data, created_at, checkout_id, usd_to_kz_snapshot, amount_usd_cents, utmify_status, checkouts(name)")
+      .select("id, customer_name, customer_phone, amount_kz, payment_method, status, utm_data, created_at, checkout_id, usd_to_kz_snapshot, amount_usd_cents, utmify_status")
       .eq("id", saleId)
       .maybeSingle();
 
-    if (saleError || !sale) return json({ error: "Não foi possível localizar a venda." }, 404);
+    if (saleError || !sale) {
+      console.error("UTMify sale lookup failed:", saleError?.message || "sale not found", saleId);
+      return json({ error: "Não foi possível localizar a venda.", detail: saleError?.message || "Venda não encontrada." }, 404);
+    }
     if (sale.status !== "paid") return json({ error: "A venda precisa estar confirmada como paga antes do envio." }, 409);
     if (sale.utmify_status === "sent") return json({ success: true, already_sent: true, message: "Esta venda já foi enviada à UTMify." });
 
@@ -170,7 +173,17 @@ Deno.serve(async (req: Request) => {
       utm_content: tracking.utm_content ?? null,
       utm_term: tracking.utm_term ?? null,
     };
-    const productName = Array.isArray(sale.checkouts) ? sale.checkouts[0]?.name : sale.checkouts?.name;
+    // Load the checkout name separately so a missing PostgREST relationship
+    // cannot prevent an otherwise valid sale from being sent to UTMify.
+    let productName = "Produto SHOPPAY";
+    if (sale.checkout_id) {
+      const { data: checkout } = await admin
+        .from("checkouts")
+        .select("name")
+        .eq("id", sale.checkout_id)
+        .maybeSingle();
+      productName = checkout?.name || productName;
+    }
     const payload = {
       orderId: sale.id,
       platform: "ShopPay",
