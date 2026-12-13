@@ -139,16 +139,15 @@ Deno.serve(async (req: Request) => {
   if (body.action === "meta_token_status" || body.action === "save_meta_token") {
     const checkoutId = typeof body.checkout_id === "string" ? body.checkout_id.trim() : "";
     if (!/^[0-9a-f-]{36}$/i.test(checkoutId)) return json({ error: "Checkout inválido." }, 400);
-    const { data: checkout, error: checkoutError } = await admin
-      .from("checkouts").select("id").eq("id", checkoutId).maybeSingle();
-    if (checkoutError) {
-      console.error("Meta checkout lookup failed:", { message: checkoutError.message, code: checkoutError.code, details: checkoutError.details, hint: checkoutError.hint });
-      return json({ error: "Falha ao consultar o checkout no servidor.", detail: checkoutError.message, code: checkoutError.code || null }, 500);
-    }
-    if (!checkout) return json({ error: "Checkout não encontrado. Actualiza a lista de checkouts e tenta novamente." }, 404);
-
     const secretKey = "meta_capi_token_" + checkoutId;
     if (body.action === "meta_token_status") {
+      const { data: checkout, error: checkoutError } = await admin
+        .from("checkouts").select("id").eq("id", checkoutId).maybeSingle();
+      if (checkoutError) {
+        console.error("Meta checkout lookup failed:", { message: checkoutError.message, code: checkoutError.code, details: checkoutError.details, hint: checkoutError.hint });
+        return json({ error: "Falha ao consultar o checkout no servidor.", detail: checkoutError.message, code: checkoutError.code || null }, 500);
+      }
+      if (!checkout) return json({ error: "Checkout não encontrado." }, 404);
       const { data, error } = await admin.from("integration_secrets")
         .select("secret_key").eq("secret_key", secretKey).maybeSingle();
       if (error) return json({ error: "Não foi possível consultar o token da Meta." }, 500);
