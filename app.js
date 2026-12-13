@@ -7,6 +7,18 @@ const dashboardView = $("dashboard-view");
 let supabase = null;
 let sales = [];
 
+async function edgeFunctionErrorMessage(error, data) {
+  if (data?.error) return data.detail ? data.error + " — " + data.detail : data.error;
+  const response = error?.context;
+  if (response && typeof response.clone === "function") {
+    try {
+      const body = await response.clone().json();
+      if (body?.error) return body.detail ? body.error + " — " + body.detail : body.error;
+      if (body?.message) return body.message;
+    } catch {}
+  }
+  return error?.message || "Não foi possível concluir a operação.";
+}
 function toast(message) {
   const el = $("toast");
   el.textContent = message;
@@ -182,7 +194,7 @@ $("sales-body").addEventListener("click", async (event) => {
       body: { action: "confirm_sale", sale_id: sale.id }
     });
     if (error || !data?.success) {
-      toast(data?.error || error?.message || "Não foi possível confirmar e enviar a venda.");
+      toast(await edgeFunctionErrorMessage(error, data));
       await loadSales();
       return;
     }
@@ -198,7 +210,7 @@ $("sales-body").addEventListener("click", async (event) => {
       body: { action: "retry_utmify", sale_id: sale.id }
     });
     if (error || !data?.success) {
-      toast(data?.error || error?.message || "Não foi possível reenviar à UTMify.");
+      toast(await edgeFunctionErrorMessage(error, data));
       await loadSales();
       return;
     }
