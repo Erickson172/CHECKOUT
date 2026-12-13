@@ -130,13 +130,17 @@ Deno.serve(async (req: Request) => {
 
     const { data: sale, error: saleError } = await admin
       .from("sales")
-      .select("id, customer_name, customer_phone, amount_kz, payment_method, status, utm_data, created_at, checkout_id, usd_to_kz_snapshot, amount_usd_cents, utmify_status")
+      .select("id, customer_name, customer_phone, amount_kz, payment_method, status, utm_data, created_at, checkout_id, utmify_status")
       .eq("id", saleId)
       .maybeSingle();
 
-    if (saleError || !sale) {
-      console.error("UTMify sale lookup failed:", saleError?.message || "sale not found", saleId);
-      return json({ error: "Não foi possível localizar a venda.", detail: saleError?.message || "Venda não encontrada." }, 404);
+    if (saleError) {
+      console.error("UTMify sale query failed:", saleError.message, saleId);
+      return json({ error: "Falha ao consultar a venda.", detail: saleError.message }, 500);
+    }
+    if (!sale) {
+      console.error("UTMify sale not found:", saleId);
+      return json({ error: "Venda não encontrada na base de dados.", detail: "O identificador recebido não corresponde a uma venda." }, 404);
     }
     if (sale.status !== "paid") return json({ error: "A venda precisa estar confirmada como paga antes do envio." }, 409);
     if (sale.utmify_status === "sent") return json({ success: true, already_sent: true, message: "Esta venda já foi enviada à UTMify." });
@@ -149,16 +153,19 @@ Deno.serve(async (req: Request) => {
     if (tokenError) return json({ error: "Não foi possível consultar a credencial UTMify." }, 500);
     if (!tokenRow?.secret_value) return json({ error: "Configura primeiro a credencial da UTMify na SHOPPAY." }, 400);
 
-    let rate = Number(sale.usd_to_kz_snapshot);
-    let amountUsdCents = Number(sale.amount_usd_cents);
-    if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(amountUsdCents) || amountUsdCents <= 0) {
-      const { data: settings } = await admin.from("utmify_settings").select("usd_to_kz").eq("id", true).maybeSingle();
-      rate = Number(settings?.usd_to_kz || 1200);
-      amountUsdCents = Math.round((Number(sale.amount_kz) / rate) * 100);
-      await admin.from("sales").update({
-        usd_to_kz_snapshot: rate,
-        amount_usd_cents: amountUsdCents
-      }).eq("id", saleId);
+    const { data: settings, error: settingsError } = await admin
+      .from("utmify_settings")
+      .select("usd_to_kz")
+      .eq("id", true)
+      .maybeSingle();
+    if (settingsError) {
+      console.error("UTMify exchange-rate lookup failed:", settingsError.message);
+      return json({ error: "Não foi possível consultar a taxa USD/Kz.", detail: settingsError.message }, 500);
+    }
+    const rate = Number(settings?.usd_to_kz || 1200);
+    const amountUsdCents = Math.round((Number(sale.amount_kz) / rate) * 100);
+    if (!Number.isFinite(amountUsdCents) || amountUsdCents <= 0) {
+      return json({ error: "Não foi possível calcular o valor em USD." }, 400);
     }
 
     const createdAt = new Date(sale.created_at).toISOString().replace("T", " ").slice(0, 19);
