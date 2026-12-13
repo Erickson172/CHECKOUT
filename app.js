@@ -411,8 +411,10 @@ $("checkout-form").addEventListener("submit",async event=>{
     const base=slugify(name.split(/\s+/)[0])||"produto";let candidate=base;let suffix=2;while(checkouts.some(c=>c.slug===candidate&&c.id!==id))candidate=base+"-"+suffix++;payload.slug=candidate;
     let savedCheckoutId = id;
     if (id) {
-      const {error}=await supabase.from("checkouts").update(payload).eq("id",id);
+      const {data,error}=await supabase.from("checkouts").update(payload).eq("id",id).select("id").maybeSingle();
       if(error) throw error;
+      if(!data?.id) throw new Error("O checkout seleccionado já não existe. Actualiza a lista e abre-o novamente.");
+      savedCheckoutId = data.id;
     } else {
       const {data,error}=await supabase.from("checkouts").insert(payload).select("id").single();
       if(error) throw error;
