@@ -117,17 +117,6 @@ Deno.serve(async (req: Request) => {
     const saleId = typeof body.sale_id === "string" ? body.sale_id.trim() : "";
     if (!/^[0-9a-f-]{36}$/i.test(saleId)) return json({ error: "Venda inválida." }, 400);
 
-    if (body.action === "confirm_sale") {
-      const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-      if (!anonKey) return json({ error: "Configuração pública do servidor incompleta." }, 500);
-      const userClient = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: `Bearer ${accessToken}` } },
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { error: confirmError } = await userClient.rpc("admin_confirm_sale", { p_sale_id: saleId });
-      if (confirmError) return json({ error: confirmError.message || "Não foi possível confirmar a venda." }, 400);
-    }
-
     const { data: sale, error: saleError } = await admin
       .from("sales")
       .select("id, customer_name, customer_phone, amount_kz, payment_method, status, utm_data, created_at, checkout_id, utmify_status")
@@ -142,6 +131,44 @@ Deno.serve(async (req: Request) => {
       console.error("UTMify sale not found:", saleId);
       return json({ error: "Venda não encontrada na base de dados.", detail: "O identificador recebido não corresponde a uma venda." }, 404);
     }
+    if (body.action === "confirm_sale" && sale.status === "pending") {
+      const { data: updatedSale, error: updateError } = await admin
+        .from("sales")
+        .update({
+          status: "paid",
+          reviewed_by: authData.user.id,
+          reviewed_at: new Date().toISOString(),
+          utmify_status: "not_sent",
+          utmify_last_error: null,
+        })
+        .eq("id", saleId)
+        .eq("status", "pending")
+        .select("id, status, utmify_status")
+        .maybeSingle();
+
+      if (updateError) {
+        console.error("Sale confirmation update failed:", updateError.message, saleId);
+        return json({ error: "Não foi possível actualizar a venda.", detail: updateError.message }, 500);
+      }
+
+      if (updatedSale) {
+        sale.status = "paid";
+        sale.utmify_status = updatedSale.utmify_status;
+      } else {
+        const { data: latestSale, error: latestError } = await admin
+          .from("sales")
+          .select("status, utmify_status")
+          .eq("id", saleId)
+          .maybeSingle();
+        if (latestError || !latestSale) {
+          return json({ error: "Não foi possível confirmar o estado actualizado da venda.", detail: latestError?.message || null }, 500);
+        }
+        sale.status = latestSale.status;
+        sale.utmify_status = latestSale.utmify_status;
+      }
+    }
+
+    if (sale.status === "rejected") return json({ error: "Uma venda rejeitada não pode ser confirmada." }, 409);
     if (sale.status !== "paid") return json({ error: "A venda precisa estar confirmada como paga antes do envio." }, 409);
     if (sale.utmify_status === "sent") return json({ success: true, already_sent: true, message: "Esta venda já foi enviada à UTMify." });
 
