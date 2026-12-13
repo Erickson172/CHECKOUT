@@ -53,3 +53,6 @@ html,body{background:#fff;color:#172033}
 
 /* Espaçamento entre o Meta Pixel ID e o campo do token na edição do checkout */
 .checkout-form>label[for="checkout-meta-token"]{margin-top:12px}
+
+/* Bloco dedicado para configurar o token CAPI da Meta por produto */
+.meta-token-block{display:grid;gap:9px;padding:16px;border:1px solid #dfe4ec;border-radius:8px;background:#f7f9fc;margin:8px 0 12px}.meta-token-block label{font-size:11px;font-weight:700;color:#34445c}.meta-token-block input{width:100%;height:42px;border:1px solid #dfe4ec;border-radius:6px;padding:0 12px;background:#fff;font:inherit;font-size:12px}.meta-token-block small{font-size:10px;line-height:1.5}
