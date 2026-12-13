@@ -12,6 +12,85 @@ const json = (body: Record<string, unknown>, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
+const sha256 = async (value: string) => {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+};
+
+async function sendMetaPurchase(admin: ReturnType<typeof createClient>, sale: Record<string, any>) {
+  const { data: checkout, error: checkoutError } = await admin
+    .from("checkouts")
+    .select("id, name, slug, meta_pixel_id")
+    .eq("id", sale.checkout_id)
+    .maybeSingle();
+  if (checkoutError) throw new Error("Não foi possível consultar o Pixel do checkout: " + checkoutError.message);
+  if (!checkout?.meta_pixel_id) return { sent: false, skipped: true, reason: "Pixel ID não configurado neste checkout." };
+
+  const secretKey = "meta_capi_token_" + sale.checkout_id;
+  const { data: tokenRow, error: tokenError } = await admin
+    .from("integration_secrets").select("secret_value").eq("secret_key", secretKey).maybeSingle();
+  if (tokenError) throw new Error("Não foi possível consultar o token da Meta: " + tokenError.message);
+  if (!tokenRow?.secret_value) return { sent: false, skipped: true, reason: "Token da API de Conversões não configurado neste checkout." };
+
+  const phoneDigits = String(sale.customer_phone || "").replace(/\D/g, "");
+  const normalizedPhone = phoneDigits.length === 9 ? "244" + phoneDigits : phoneDigits;
+  const userData: Record<string, unknown> = {};
+  if (normalizedPhone.length >= 8) userData.ph = [await sha256(normalizedPhone)];
+  if (sale.fbp) userData.fbp = sale.fbp;
+  if (sale.fbc) userData.fbc = sale.fbc;
+
+  const tracking = sale.utm_data && typeof sale.utm_data === "object" ? sale.utm_data : {};
+  const suppliedUrl = typeof tracking.event_source_url === "string" ? tracking.event_source_url : "";
+  const eventSourceUrl = /^https:\/\//i.test(suppliedUrl)
+    ? suppliedUrl
+    : "https://shoppay-xd.onrender.com/" + encodeURIComponent(checkout.slug || "");
+  if (typeof tracking.client_user_agent === "string" && tracking.client_user_agent) {
+    userData.client_user_agent = tracking.client_user_agent;
+  }
+
+  const eventTime = Math.floor(Date.now() / 1000);
+  const event = {
+    event_name: "Purchase",
+    event_time: eventTime,
+    event_id: sale.id,
+    action_source: "website",
+    event_source_url: eventSourceUrl,
+    user_data: userData,
+    custom_data: {
+      currency: "AOA",
+      value: Number(sale.amount_kz),
+      order_id: sale.id,
+      content_name: checkout.name || "Produto SHOPPAY",
+      content_ids: [checkout.id],
+      content_type: "product",
+    },
+  };
+
+  const response = await fetch(
+    "https://graph.facebook.com/v25.0/" + encodeURIComponent(checkout.meta_pixel_id) +
+      "/events?access_token=" + encodeURIComponent(tokenRow.secret_value),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: [event] }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  const responseText = await response.text();
+  let result: Record<string, any> = {};
+  try { result = responseText ? JSON.parse(responseText) : {}; } catch {}
+  if (!response.ok || result.error) {
+    throw new Error(result.error?.message || responseText.slice(0, 1000) || "A Meta recusou o evento Purchase.");
+  }
+  await admin.from("sales").update({
+    meta_capi_status: "sent",
+    meta_capi_sent_at: new Date().toISOString(),
+    meta_capi_last_error: null,
+  }).eq("id", sale.id);
+  return { sent: true, events_received: result.events_received ?? null };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Método não permitido." }, 405);
@@ -113,13 +192,13 @@ Deno.serve(async (req: Request) => {
   }
 
 
-  if (body.action === "confirm_sale" || body.action === "retry_utmify") {
+  if (body.action === "confirm_sale" || body.action === "retry_utmify" || body.action === "retry_meta_capi") {
     const saleId = typeof body.sale_id === "string" ? body.sale_id.trim() : "";
     if (!/^[0-9a-f-]{36}$/i.test(saleId)) return json({ error: "Venda inválida." }, 400);
 
     const { data: sale, error: saleError } = await admin
       .from("sales")
-      .select("id, customer_name, customer_phone, amount_kz, payment_method, status, utm_data, created_at, checkout_id, utmify_status")
+      .select("id, customer_name, customer_phone, amount_kz, payment_method, status, utm_data, created_at, checkout_id, utmify_status, fbp, fbc, meta_capi_status")
       .eq("id", saleId)
       .maybeSingle();
 
@@ -170,7 +249,36 @@ Deno.serve(async (req: Request) => {
 
     if (sale.status === "rejected") return json({ error: "Uma venda rejeitada não pode ser confirmada." }, 409);
     if (sale.status !== "paid") return json({ error: "A venda precisa estar confirmada como paga antes do envio." }, 409);
-    if (sale.utmify_status === "sent") return json({ success: true, already_sent: true, message: "Esta venda já foi enviada à UTMify." });
+
+    let metaResult: Record<string, unknown> = { sent: false, skipped: true, reason: "Evento ainda não processado." };
+    if (sale.meta_capi_status !== "sent") {
+      try {
+        metaResult = await sendMetaPurchase(admin, sale);
+        if (metaResult.skipped) {
+          await admin.from("sales").update({
+            meta_capi_status: "not_configured",
+            meta_capi_last_error: String(metaResult.reason || ""),
+          }).eq("id", saleId);
+        }
+      } catch (metaError) {
+        const detail = metaError instanceof Error ? metaError.message : "Falha ao enviar Purchase à Meta.";
+        await admin.from("sales").update({
+          meta_capi_status: "failed",
+          meta_capi_last_error: detail.slice(0, 1200),
+        }).eq("id", saleId);
+        metaResult = { sent: false, error: detail };
+      }
+    } else {
+      metaResult = { sent: true, already_sent: true };
+    }
+
+    if (body.action === "retry_meta_capi") {
+      if (metaResult.sent) return json({ success: true, meta: metaResult });
+      return json({ success: false, meta: metaResult, error: String(metaResult.error || metaResult.reason || "Não foi possível enviar Purchase à Meta.") }, 502);
+    }
+    if (sale.utmify_status === "sent") {
+      return json({ success: true, already_sent: true, meta: metaResult, message: "UTMify já recebeu a venda." });
+    }
 
     const { data: tokenRow, error: tokenError } = await admin
       .from("integration_secrets")
@@ -269,21 +377,21 @@ Deno.serve(async (req: Request) => {
           utmify_status: "failed",
           utmify_last_error: detail,
         }).eq("id", saleId);
-        return json({ error: "A venda foi confirmada, mas a UTMify recusou o envio.", detail }, 502);
+        return json({ error: "A venda foi confirmada, mas a UTMify recusou o envio.", detail, meta: metaResult }, 502);
       }
       await admin.from("sales").update({
         utmify_status: "sent",
         utmify_sent_at: new Date().toISOString(),
         utmify_last_error: null,
       }).eq("id", saleId);
-      return json({ success: true, sent: true, amount_usd_cents: amountUsdCents });
+      return json({ success: true, sent: true, amount_usd_cents: amountUsdCents, meta: metaResult });
     } catch (sendError) {
       const detail = sendError instanceof Error ? sendError.message : "Falha de comunicação com a UTMify.";
       await admin.from("sales").update({
         utmify_status: "failed",
         utmify_last_error: detail.slice(0, 1200),
       }).eq("id", saleId);
-      return json({ error: "A venda foi confirmada, mas não foi possível contactar a UTMify.", detail }, 502);
+      return json({ error: "A venda foi confirmada, mas não foi possível contactar a UTMify.", detail, meta: metaResult }, 502);
     }
   }
 
