@@ -50,3 +50,6 @@ html,body{background:#fff;color:#172033}
 .stat-card,.panel,.revenue-panel{background:#fff}
 .motivation-note{background:#fff}
 .dashboard-date,.stat-foot{color:#7b8492}
+
+/* Espaçamento entre o Meta Pixel ID e o campo do token na edição do checkout */
+.checkout-form>label[for="checkout-meta-token"]{margin-top:12px}
