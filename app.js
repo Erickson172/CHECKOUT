@@ -147,11 +147,9 @@ function render() {
     const proof = s.proof_url ? (s.proof_signed_url ? `<a href="${escapeAttr(s.proof_signed_url)}" target="_blank" rel="noopener">Ver comprovativo</a>` : '<span class="subline">Comprovativo carregado</span>') : '<span class="subline">Sem comprovativo</span>';
     const actions = s.status === "pending"
       ? `<div class="row-actions"><button class="mini-btn approve" data-action="paid" data-id="${safeId}">Confirmar pago</button><button class="mini-btn" data-action="rejected" data-id="${safeId}">Rejeitar</button></div>`
-      : s.status === "paid" && s.utmify_status !== "sent"
-        ? `<div class="row-actions"><button class="mini-btn" data-action="retry-utmify" data-id="${safeId}">Reenviar UTMify</button></div><span class="subline">UTMify: ${escapeHtml(s.utmify_status || "por enviar")}</span>`
-        : s.status === "paid"
-          ? '<span class="subline">UTMify: enviado</span>'
-          : '<span class="subline">Sem acções</span>';
+      : s.status === "paid"
+        ? `<div class="row-actions">${s.utmify_status !== "sent" ? `<button class="mini-btn" data-action="retry-utmify" data-id="${safeId}">Reenviar UTMify</button>` : '<span class="subline">UTMify: enviado</span>'}${s.meta_capi_status !== "sent" ? `<button class="mini-btn" data-action="retry-meta-capi" data-id="${safeId}">Reenviar Purchase Meta</button>` : '<span class="subline">Meta Purchase: enviado</span>'}</div>`
+        : '<span class="subline">Sem acções</span>';
     return `<tr>
       <td><span class="customer">${escapeHtml(s.customer_name || "—")}</span><span class="subline">${escapeHtml(s.customer_phone || "")}</span>${proof}</td>
       <td><span class="amount">${money(s.amount_kz)}</span></td>
@@ -198,7 +196,24 @@ $("sales-body").addEventListener("click", async (event) => {
       await loadSales();
       return;
     }
-    toast(data.already_sent ? "Venda já estava enviada à UTMify." : "Pagamento confirmado e enviado à UTMify.");
+    const metaMessage = data.meta?.sent ? " Purchase enviado à Meta." : data.meta?.reason ? " Meta: " + data.meta.reason : data.meta?.error ? " Falha Meta: " + data.meta.error : "";
+    toast((data.already_sent ? "Venda já estava enviada à UTMify." : "Pagamento confirmado e enviado à UTMify.") + metaMessage);
+    await loadSales();
+    return;
+  }
+
+  if (action === "retry-meta-capi") {
+    if (sale.status !== "paid" || sale.meta_capi_status === "sent") return;
+    button.disabled = true;
+    const { data, error } = await supabase.functions.invoke("shoppay-integrations", {
+      body: { action: "retry_meta_capi", sale_id: sale.id }
+    });
+    if (error || !data?.success) {
+      toast(await edgeFunctionErrorMessage(error, data));
+      await loadSales();
+      return;
+    }
+    toast("Evento Purchase enviado à Meta com sucesso.");
     await loadSales();
     return;
   }
@@ -340,6 +355,7 @@ function openCheckoutForm(item=null) {
   $("checkout-description").value = item?.description || "";
   $("checkout-image-url").value = item?.image_url || "";
   $("checkout-meta-pixel").value = item?.meta_pixel_id || "";
+  $("checkout-meta-token").value = "";
   document.querySelectorAll('input[name="checkout-method"]').forEach(el => el.checked = item ? item.payment_methods?.[0] === el.value : el.value === "PayPay");
   $("checkout-image-file").value = "";
   $("checkout-error").textContent = "";
@@ -389,6 +405,7 @@ $("checkout-form").addEventListener("submit",async event=>{
     if(file) imageUrl=await uploadCheckoutImage(file);
     const id=$("checkout-id").value;
     const pixelId=$("checkout-meta-pixel").value.trim();
+    const metaToken=$("checkout-meta-token").value.trim();
     if(pixelId && !/^\d{5,30}$/.test(pixelId)) throw new Error("O Meta Pixel ID deve conter apenas números.");
     const payload={name,amount_kz:price,description:$("checkout-description").value.trim()||null,image_url:imageUrl,payment_methods:methods,meta_pixel_id:pixelId||null};
     const base=slugify(name.split(/\s+/)[0])||"produto";let candidate=base;let suffix=2;while(checkouts.some(c=>c.slug===candidate&&c.id!==id))candidate=base+"-"+suffix++;payload.slug=candidate;
@@ -400,6 +417,12 @@ $("checkout-form").addEventListener("submit",async event=>{
       const {data,error}=await supabase.from("checkouts").insert(payload).select("id").single();
       if(error) throw error;
       savedCheckoutId = data.id;
+    }
+    if (metaToken) {
+      const { data: tokenData, error: tokenError } = await supabase.functions.invoke("shoppay-integrations", {
+        body: { action: "save_meta_token", checkout_id: savedCheckoutId, token: metaToken }
+      });
+      if (tokenError || !tokenData?.success) throw new Error(tokenData?.error || "Não foi possível guardar o token da Meta.");
     }
     toast(id?"Checkout actualizado.":"Checkout criado.");
     $("checkout-form-wrap").classList.add("hidden");
